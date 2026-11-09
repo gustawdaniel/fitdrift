@@ -1,0 +1,12 @@
+services:
+  fitdrift:
+    # Obraz budowany w CI (.github/workflows/fitdrift.yml) i wypychany do ghcr.io.
+    # Celowo bez `build:` — na hoście tylko pull (deploy-dispatch.sh), nigdy build
+    # z tego, co akurat leży na dysku.
+    image: ghcr.io/gustawdaniel/brain-fitdrift:latest
+    container_name: fitdrift
+    restart: on-failure:5
+    network_mode: "host"
+    env_file: .env
+    volumes:
+      - ./data:/app/data

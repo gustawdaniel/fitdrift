@@ -1,0 +1,52 @@
+config:
+  security.nesting: "true"
+  boot.autostart: "true"
+  user.user-data: |
+    #cloud-config
+    hostname: {{ env "HOSTNAME" "fitdrift" }}
+    fqdn: {{ env "HOSTNAME" "fitdrift" }}.local
+    manage_etc_hosts: true
+
+    users:
+      - name: {{ env "USER" "daniel" }}
+        gecos: {{ env "USER" "daniel" }}
+        shell: /usr/bin/fish
+        sudo: ALL=(ALL) NOPASSWD:ALL
+        groups: [sudo, adm]
+        lock_passwd: true
+        ssh_authorized_keys:
+          - {{ env "SSHAuthorizedKey" }}
+
+    package_update: true
+    package_upgrade: true
+
+    packages:
+      - fish
+      - curl
+      - git
+      - gnupg
+      - ca-certificates
+      - iptables
+      - jq
+      - sudo
+      - openssh-server
+      - debian-keyring
+      - debian-archive-keyring
+      - apt-transport-https
+
+    runcmd:
+      # 1. Install Docker
+      - curl -fsSL https://get.docker.com | sh
+      - usermod -aG docker {{ env "USER" "daniel" }}
+      - systemctl enable --now docker
+
+      # 2. Install Tailscale & connect
+      - curl -fsSL https://tailscale.com/install.sh | sh
+      - systemctl enable --now tailscaled
+{{- if .TailscaleAuthKey }}
+      - tailscale up --auth-key={{ .TailscaleAuthKey }} --hostname={{ .Hostname }} --accept-routes || true
+{{- end }}
+
+      # 3. Katalog aplikacji (na hoście żyje TYLKO .env + compose.yaml + data/)
+      - mkdir -p /home/{{ env "USER" "daniel" }}/apps/fitdrift/data
+      - chown -R {{ env "USER" "daniel" }}:{{ env "USER" "daniel" }} /home/{{ env "USER" "daniel" }}/apps

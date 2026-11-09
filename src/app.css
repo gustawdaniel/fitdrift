@@ -1,0 +1,91 @@
+/* Wspólne tokeny i style bazowe dla wszystkich podstron. */
+:root {
+	--bg: #0b0d12;
+	--surface: #14171e;
+	--surface-2: #1b1f28;
+	--border: #242a35;
+	--border-strong: #343b49;
+	--grid: #1f242e;
+	--track: #222834;
+	--text-1: #eceef2;
+	--text-2: #b4bac6;
+	--text-3: #7d8494;
+	--neutral: #3b82f6;
+	--kcal: #3b82f6;
+	/* status: zielony = dobrze, czerwony = źle (walidowane pod CVD, zawsze z ikoną) */
+	--good: #4ade80;
+	--bad: #dc3c43;
+	--bad-text: #ff8a8f;
+	/* tożsamość makro (walidowane: CVD ΔE ≥ 10, kontrast ≥ 3:1); czerwony/zielony zarezerwowane dla statusu */
+	--protein: #8f6cf2;
+	--carbs: #1597b5;
+	--fat: #c98316;
+	--tabbar-h: 3.6rem;
+	color-scheme: dark;
+}
+body {
+	font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+	max-width: 680px;
+	margin: 0 auto;
+	/* miejsce na dolny pasek zakładek */
+	padding: 1rem 1rem calc(var(--tabbar-h) + 2rem + env(safe-area-inset-bottom));
+	background: var(--bg);
+	color: var(--text-1);
+	-webkit-font-smoothing: antialiased;
+}
+
+.spin { animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.kcal-c { color: var(--kcal); }
+.protein-c { color: var(--protein); }
+.carbs-c { color: var(--carbs); }
+.fat-c { color: var(--fat); }
+.good { color: var(--good); }
+.bad { color: var(--bad-text); }
+.muted { color: var(--text-3); font-size: 0.9rem; font-weight: 400; }
+
+/* :where() = specyficzność 0 — style komponentów zawsze wygrywają */
+:where(textarea, input, select) { box-sizing: border-box; background: var(--bg); color: var(--text-1); border: 1px solid var(--border); border-radius: 14px; padding: 0.7rem 0.85rem; font-size: 1rem; font-family: inherit; }
+:where(textarea, input, select):focus { outline: 2px solid color-mix(in srgb, var(--neutral) 60%, transparent); outline-offset: 0; border-color: transparent; }
+:where(button) { background: var(--surface-2); color: var(--text-1); border: 1px solid var(--border-strong); border-radius: 12px; padding: 0.6rem 1rem; cursor: pointer; font-size: 0.95rem; font-family: inherit; }
+:where(button):disabled { opacity: 0.45; cursor: default; }
+
+.page-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.25rem 0; min-height: 2.6rem; }
+.page-head h1 { margin: 0; font-size: 1.15rem; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 0.5rem; }
+.logo { width: 2rem; height: 2rem; border-radius: 10px; display: grid; place-items: center; color: #fff; background: linear-gradient(135deg, var(--good), var(--carbs)); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 1.1rem; margin: 0.9rem 0; }
+.card-title { font-size: 1rem; margin: 0 0 0.85rem; font-weight: 650; display: flex; align-items: center; gap: 0.5rem; }
+.card-title > svg { color: var(--text-3); }
+
+button.primary { background: var(--neutral); border-color: var(--neutral); color: #fff; font-weight: 600; }
+button.add { display: inline-flex; align-items: center; gap: 0.4rem; border-radius: 999px; padding: 0.6rem 1.2rem; }
+.icon-btn { width: 2.5rem; height: 2.5rem; padding: 0; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); border: none; color: var(--text-2); flex: none; transition: transform 0.1s, background 0.15s; }
+.icon-btn:hover:not(:disabled) { background: var(--border); color: var(--text-1); }
+.icon-btn:active:not(:disabled) { transform: scale(0.92); }
+.icon-btn.primary { background: var(--neutral); color: #fff; }
+
+.toast { display: flex; align-items: center; gap: 0.45rem; margin: 0.6rem 0 0; padding: 0.5rem 0.75rem; border-radius: 12px; font-size: 0.88rem; }
+.toast.good { background: color-mix(in srgb, var(--good) 12%, transparent); }
+.toast.bad { background: color-mix(in srgb, var(--bad) 15%, transparent); }
+
+/* Motyw „Róż”: akcent #fa26a0 + fiolet i turkus; ciemne tło ze śliwkowym odcieniem.
+   Makro walidowane (dark, tło #1b1220): CVD ΔE ≥ 13, kontrast ≥ 3:1. Statusy bez zmian. */
+:root[data-theme='pink'] {
+	--bg: #110a12;
+	--surface: #1b1220;
+	--surface-2: #251929;
+	--border: #33233a;
+	--border-strong: #47314f;
+	--grid: #2a1c30;
+	--track: #2e2035;
+	--text-1: #f7eef4;
+	--text-2: #d2bfcd;
+	--text-3: #9c8799;
+	--neutral: #fa26a0;
+	--kcal: #fa26a0;
+	--protein: #a46bff;
+	--carbs: #12a6b8;
+	--fat: #c98316;
+}
+:root[data-theme='pink'] .logo { background: linear-gradient(135deg, #fa26a0, #a46bff 60%, #12a6b8); }

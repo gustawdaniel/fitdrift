@@ -1,0 +1,51 @@
+import { json, redirect } from '@sveltejs/kit';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
+import { sessionUser } from './lib/server/auth';
+import { getSettings } from './lib/server/db';
+import { log } from './lib/server/log';
+
+/** Strony i API dostępne bez logowania. */
+// /mcp ma własną autoryzację (token Bearer z Ustawień)
+const PUBLIC = ['/login', '/auth/', '/privacy', '/terms', '/api/log', '/mcp'];
+const isPublic = (path: string) => PUBLIC.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
+
+/**
+ * Sesja → event.locals.user; bez sesji strony przekierowują na /login, API zwraca 401.
+ * Do tego log każdego zapytania API: metoda, ścieżka, status, czas. 4xx → warn, 5xx → error.
+ */
+export const handle: Handle = async ({ event, resolve }) => {
+	const start = performance.now();
+	event.locals.user = sessionUser(event.cookies);
+	const path = event.url.pathname;
+	if (!event.locals.user && !isPublic(path)) {
+		if (path.startsWith('/api/')) return json({ error: 'Zaloguj się.' }, { status: 401 });
+		const back = path + event.url.search;
+		redirect(303, back === '/' ? '/login' : `/login?next=${encodeURIComponent(back)}`);
+	}
+	// motyw w <html data-theme> już przy renderze serwerowym — bez mignięcia domyślnych kolorów
+	const theme = event.locals.user ? getSettings(event.locals.user.id).theme : 'default';
+	const response = await resolve(event, { transformPageChunk: ({ html }) => html.replace('%fd.theme%', theme) });
+	if ((path.startsWith('/api/') && path !== '/api/log') || path === '/mcp') {
+		const ms = Math.round(performance.now() - start);
+		const status = response.status;
+		const fields = { source: 'http', route: path, method: event.request.method, status, ms, user_id: event.locals.user?.id };
+		if (status >= 500) log('error', 'http_error', fields);
+		else if (status >= 400) log('warn', 'http_client_error', fields);
+		else log('info', 'http', fields);
+	}
+	return response;
+};
+
+/** Nieobsłużone wyjątki po stronie serwera (404 z frameworka idzie jako warn). */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// error(404) rzucony w load też tu trafia — ma własny status
+	const own = (error as { status?: unknown })?.status;
+	const status = kind === 'framework' || kind === 'validation' ? error.status : typeof own === 'number' ? own : 500;
+	log(status >= 500 ? 'error' : 'warn', `unhandled_${kind}`, {
+		source: 'server',
+		route: event.url.pathname,
+		status,
+		error
+	});
+	return { message: status >= 500 ? 'Błąd serwera — szczegóły w /errors' : 'Nie znaleziono' };
+};

@@ -1,0 +1,422 @@
+/**
+ * Serwer MCP (Model Context Protocol) — agent AI użytkownika (Claude, Cursor…) może w jego imieniu
+ * dodawać posiłki i czytać dane. Transport: Streamable HTTP w wariancie bezstanowym — każde
+ * POST /mcp to jedno wywołanie JSON-RPC 2.0, odpowiedź jako application/json, bez SSE i sesji.
+ */
+import type { User } from './auth';
+import {
+	dailySeries,
+	db,
+	deleteFoodLog,
+	getSettings,
+	insertFoodLog,
+	isDate,
+	localDate,
+	localTime,
+	rescaleFoodLog,
+	setEatenTime,
+	upsertWeight,
+	weightSeries,
+	type Settings
+} from './db';
+import { basicFoodToResult, searchBasicFoods } from './fdc';
+import { estimateFood } from './gemini';
+import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
+import { log } from './log';
+import { searchProducts, toFood } from './off';
+
+const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
+const SERVER_INFO = { name: 'fitdrift', title: 'FitDrift', version: '1.0.0' };
+const INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
+Dodając posiłek podaj nazwę i — jeśli je znasz — kalorie i makro dla całej zjedzonej porcji. Bez kalorii aplikacja
+oszacuje je sama z nazwy i ilości (AI). Jeśli użytkownik mówi, o której jadł, przekaż time. Przed odpowiedzią
+o postępach użyj get_day lub get_summary — cele (limit kcal, minimum białka, limity węgli i tłuszczu) są w wynikach.`;
+
+type Json = Record<string, unknown>;
+class ToolError extends Error {}
+
+// ---- walidacja argumentów ----
+
+function num(a: Json, key: string, opts: { min?: number; max?: number; required?: boolean } = {}): number | null {
+	const v = a[key];
+	if (v == null) {
+		if (opts.required) throw new ToolError(`Brak pola ${key}.`);
+		return null;
+	}
+	if (typeof v !== 'number' || !Number.isFinite(v)) throw new ToolError(`${key}: oczekiwano liczby.`);
+	if ((opts.min != null && v < opts.min) || (opts.max != null && v > opts.max)) {
+		throw new ToolError(`${key}: dozwolony zakres ${opts.min ?? '−∞'}–${opts.max ?? '∞'}.`);
+	}
+	return v;
+}
+function str(a: Json, key: string, required = false): string | null {
+	const v = a[key];
+	if (v == null || v === '') {
+		if (required) throw new ToolError(`Brak pola ${key}.`);
+		return null;
+	}
+	if (typeof v !== 'string') throw new ToolError(`${key}: oczekiwano tekstu.`);
+	return v.trim();
+}
+function date(a: Json, key = 'date'): string {
+	const v = str(a, key);
+	if (v == null) return localDate();
+	if (!isDate(v)) throw new ToolError(`${key}: format RRRR-MM-DD.`);
+	if (v > localDate()) throw new ToolError(`${key}: data z przyszłości.`);
+	return v;
+}
+function time(a: Json, key = 'time'): string | null | undefined {
+	const v = str(a, key);
+	if (v == null) return undefined;
+	const m = v.match(/^(\d{1,2}):(\d{2})$/);
+	if (!m || Number(m[1]) > 23 || Number(m[2]) > 59) throw new ToolError(`${key}: format GG:MM.`);
+	return `${m[1].padStart(2, '0')}:${m[2]}`;
+}
+const r1 = (v: number | null) => (v == null ? null : Math.round(v * 10) / 10);
+
+// ---- odczyty ----
+
+function goals(s: Settings) {
+	return {
+		kcal_max: s.budget_kcal,
+		protein_min_g: s.protein_min_g,
+		carbs_max_g: s.carbs_max_g,
+		fat_max_g: s.fat_max_g,
+		goal_weight_kg: s.goal_weight
+	};
+}
+
+function day(uid: number, d: string) {
+	const entries = db()
+		.prepare(
+			`SELECT id, eaten_time AS time, name, quantity, units, calories, protein, carbs, fat, ${NUTRIENTS.map((n) => n.key).join(', ')}
+       FROM food_logs WHERE user_id = ? AND deleted = 0 AND date = ?
+       ORDER BY COALESCE(eaten_time, '99'), id`
+		)
+		.all(uid, d) as unknown as {
+		id: number;
+		time: string | null;
+		name: string;
+		quantity: number | null;
+		units: string | null;
+		calories: number | null;
+		protein: number | null;
+		carbs: number | null;
+		fat: number | null;
+	}[];
+	const t = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+	// sumy składników szczegółowych + z ilu wpisów są dane (Lose It i stare wpisy często ich nie mają)
+	const nutrients = Object.fromEntries(
+		NUTRIENTS.map((n) => {
+			const vals = entries.map((e) => (e as unknown as Record<string, number | null>)[n.key]).filter((v): v is number => v != null);
+			return [n.key, { amount: vals.length ? Math.round(vals.reduce((x, v) => x + v, 0) * 10) / 10 : null, unit: n.unit, reference: n.ref, kind: n.kind, from_entries: vals.length }];
+		})
+	);
+	for (const e of entries) {
+		t.kcal += e.calories ?? 0;
+		t.protein_g += e.protein ?? 0;
+		t.carbs_g += e.carbs ?? 0;
+		t.fat_g += e.fat ?? 0;
+	}
+	const s = getSettings(uid);
+	const totals = { kcal: Math.round(t.kcal), protein_g: r1(t.protein_g), carbs_g: r1(t.carbs_g), fat_g: r1(t.fat_g) };
+	return {
+		date: d,
+		entries: entries.map((e) => ({
+			id: e.id,
+			time: e.time,
+			name: e.name,
+			quantity: e.quantity,
+			unit: e.units,
+			kcal: e.calories == null ? null : Math.round(e.calories),
+			protein_g: r1(e.protein),
+			carbs_g: r1(e.carbs),
+			fat_g: r1(e.fat)
+		})),
+		totals,
+		nutrients,
+		goals: goals(s),
+		remaining: {
+			kcal: s.budget_kcal - totals.kcal,
+			protein_g: s.protein_min_g == null ? null : r1(s.protein_min_g - t.protein_g),
+			carbs_g: s.carbs_max_g == null ? null : r1(s.carbs_max_g - t.carbs_g),
+			fat_g: s.fat_max_g == null ? null : r1(s.fat_max_g - t.fat_g)
+		},
+		weight_kg: weightSeries(uid).find((w) => w.date === d)?.weight ?? null
+	};
+}
+
+// ---- narzędzia ----
+
+interface Tool {
+	name: string;
+	title: string;
+	description: string;
+	inputSchema: Json;
+	annotations?: Json;
+	run: (uid: number, a: Json) => Promise<unknown> | unknown;
+}
+
+const DATE = { type: 'string', description: 'RRRR-MM-DD; domyślnie dziś (Europe/Warsaw)', pattern: '^\\d{4}-\\d{2}-\\d{2}$' };
+const TIME = { type: 'string', description: 'GG:MM — godzina posiłku', pattern: '^\\d{1,2}:\\d{2}$' };
+
+const TOOLS: Tool[] = [
+	{
+		name: 'add_meal',
+		title: 'Dodaj posiłek',
+		description:
+			'Zapisuje zjedzony posiłek w dzienniku. Wartości odżywcze dotyczą całej porcji. Gdy nie podasz calories, aplikacja oszacuje kalorie i makro z nazwy i ilości (AI). Zwraca wpis i stan dnia po dodaniu.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				name: { type: 'string', description: 'Co zjedzono, np. "Kolba kukurydzy gotowana z masłem"' },
+				quantity: { type: 'number', description: 'Ilość, np. 250 (g) albo 1 (sztuka)' },
+				unit: { type: 'string', description: 'Jednostka ilości, domyślnie "g", np. "sztuka", "ml"' },
+				calories: { type: 'number', description: 'kcal całej porcji' },
+				protein_g: { type: 'number' },
+				carbs_g: { type: 'number' },
+				fat_g: { type: 'number' },
+				nutrients: {
+					type: 'object',
+					description: 'Opcjonalnie składniki szczegółowe całej porcji',
+					properties: Object.fromEntries(NUTRIENTS.map((n) => [n.key, { type: 'number', description: `${n.label} (${n.unit})` }]))
+				},
+				date: DATE,
+				time: TIME
+			},
+			required: ['name']
+		},
+		async run(uid, a) {
+			const name = str(a, 'name', true)!;
+			let quantity = num(a, 'quantity', { min: 0.01, max: 10000 });
+			let unit = str(a, 'unit') ?? 'g';
+			const d = date(a);
+			const t = time(a);
+			let calories = num(a, 'calories', { min: 0, max: 10000 });
+			let protein = num(a, 'protein_g', { min: 0, max: 1000 });
+			let carbs = num(a, 'carbs_g', { min: 0, max: 2000 });
+			let fat = num(a, 'fat_g', { min: 0, max: 1000 });
+			let nutrients: Nutrients = pickNutrients(a.nutrients);
+			let estimated = false;
+			let note: string | null = null;
+			if (calories == null) {
+				const est = await estimateFood(quantity != null ? `${name}, ${quantity} ${unit}` : name);
+				calories = est.calories;
+				protein ??= est.protein_g;
+				carbs ??= est.carbs_g;
+				fat ??= est.fat_g;
+				note = est.note;
+				nutrients = { ...est.nutrients, ...nutrients };
+				estimated = true;
+				// ilość z szacunku — bez niej wpisu nie da się później przeskalować
+				if (quantity == null && est.quantity) {
+					quantity = est.quantity;
+					unit = est.unit || 'g';
+				}
+			}
+			const { id } = insertFoodLog(
+				uid,
+				{
+					name,
+					meal: null,
+					quantity,
+					units: unit,
+					calories,
+					protein,
+					fat,
+					carbs,
+					meta: { source: 'mcp', note, confidence: estimated ? 'medium' : undefined },
+					nutrients,
+					eaten_time: t === undefined ? (d === localDate() ? localTime() : null) : t
+				},
+				d
+			);
+			return { added: { id, name, date: d, quantity, unit, kcal: calories, protein_g: protein, carbs_g: carbs, fat_g: fat, estimated }, day: day(uid, d) };
+		}
+	},
+	{
+		name: 'estimate_meal',
+		title: 'Oszacuj posiłek',
+		description: 'Szacuje kalorie i makro posiłku z opisu (AI), bez zapisywania. Przydatne, by pokazać użytkownikowi wartości przed dodaniem.',
+		inputSchema: {
+			type: 'object',
+			properties: { description: { type: 'string', description: 'Opis posiłku z ilościami, np. "2 jajka sadzone i kromka chleba"' } },
+			required: ['description']
+		},
+		annotations: { readOnlyHint: true },
+		async run(_uid, a) {
+			const e = await estimateFood(str(a, 'description', true)!);
+			return { name: e.name, quantity: e.quantity, unit: e.unit, kcal: e.calories, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, nutrients: e.nutrients, items: e.items, confidence: e.confidence, note: e.note };
+		}
+	},
+	{
+		name: 'search_food',
+		title: 'Szukaj produktu',
+		description: 'Wyszukuje produkt w bazie (USDA + Open Food Facts) i zwraca wartości na 100 g oraz typowe porcje.',
+		inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
+		annotations: { readOnlyHint: true },
+		async run(_uid, a) {
+			const q = str(a, 'query', true)!;
+			if (q.length < 2) throw new ToolError('query: min. 2 znaki.');
+			const basic = searchBasicFoods(q, 6).map(basicFoodToResult);
+			const off = await searchProducts(q, 6).then((r) => r.map((p) => toFood(p)), () => []);
+			return [...basic, ...off].map((r) => ({ name: r.food.name, brand: r.food.note, per_100g: r.per100, portions: r.food.portions }));
+		}
+	},
+	{
+		name: 'get_day',
+		title: 'Dzień',
+		description: 'Wpisy z danego dnia (z id, godziną i makro), sumy, cele użytkownika i ile zostało do celów.',
+		inputSchema: { type: 'object', properties: { date: DATE } },
+		annotations: { readOnlyHint: true },
+		run: (uid, a) => day(uid, date(a))
+	},
+	{
+		name: 'get_summary',
+		title: 'Podsumowanie okresu',
+		description: 'Sumy dzienne kalorii i makro z ostatnich N dni, średnie i liczba dni w celach (liczone dni z wpisami).',
+		inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 365, default: 7 } } },
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			const n = num(a, 'days', { min: 1, max: 365 }) ?? 7;
+			const s = getSettings(uid);
+			const series = dailySeries(uid, localDate(), Math.round(n));
+			const logged = series.filter((p) => p.entries > 0);
+			const avg = (k: 'kcal' | 'protein' | 'carbs' | 'fat') =>
+				logged.length ? r1(logged.reduce((x, p) => x + p[k], 0) / logged.length) : null;
+			const count = (f: (p: (typeof series)[number]) => boolean) => logged.filter(f).length;
+			return {
+				days: series.map((p) => ({ date: p.date, kcal: p.kcal, protein_g: p.protein, carbs_g: p.carbs, fat_g: p.fat, entries: p.entries })),
+				logged_days: logged.length,
+				averages: { kcal: avg('kcal'), protein_g: avg('protein'), carbs_g: avg('carbs'), fat_g: avg('fat') },
+				days_on_goal: {
+					kcal: count((p) => p.kcal <= s.budget_kcal),
+					protein: s.protein_min_g == null ? null : count((p) => p.protein >= s.protein_min_g!),
+					carbs: s.carbs_max_g == null ? null : count((p) => p.carbs <= s.carbs_max_g!),
+					fat: s.fat_max_g == null ? null : count((p) => p.fat <= s.fat_max_g!)
+				},
+				goals: goals(s)
+			};
+		}
+	},
+	{
+		name: 'update_meal',
+		title: 'Popraw wpis',
+		description: 'Zmienia ilość wpisu (kalorie i makro przeliczają się proporcjonalnie) lub godzinę posiłku. id z get_day.',
+		inputSchema: {
+			type: 'object',
+			properties: { id: { type: 'integer' }, quantity: { type: 'number', description: 'Nowa ilość w jednostce wpisu' }, time: TIME },
+			required: ['id']
+		},
+		annotations: { idempotentHint: true },
+		run(uid, a) {
+			const id = num(a, 'id', { min: 1, required: true })!;
+			const quantity = num(a, 'quantity', { min: 0.01, max: 10000 });
+			const t = time(a);
+			if (quantity == null && t === undefined) throw new ToolError('Podaj quantity lub time.');
+			if (quantity != null && !rescaleFoodLog(uid, id, quantity)) throw new ToolError('Nie znaleziono wpisu albo nie ma ilości do przeliczenia.');
+			if (t !== undefined && !setEatenTime(uid, id, t)) throw new ToolError('Nie znaleziono wpisu.');
+			const row = db().prepare('SELECT date FROM food_logs WHERE id = ? AND user_id = ?').get(id, uid) as { date: string };
+			return day(uid, row.date);
+		}
+	},
+	{
+		name: 'delete_meal',
+		title: 'Usuń wpis',
+		description: 'Usuwa wpis z dziennika. id z get_day. Potwierdź z użytkownikiem przed usunięciem.',
+		inputSchema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+		annotations: { destructiveHint: true },
+		run(uid, a) {
+			const id = num(a, 'id', { min: 1, required: true })!;
+			const row = db().prepare('SELECT date FROM food_logs WHERE id = ? AND user_id = ? AND deleted = 0').get(id, uid) as { date: string } | undefined;
+			if (!row || !deleteFoodLog(uid, id)) throw new ToolError('Nie znaleziono wpisu.');
+			return { deleted: id, day: day(uid, row.date) };
+		}
+	},
+	{
+		name: 'log_weight',
+		title: 'Zapisz wagę',
+		description: 'Zapisuje pomiar masy ciała (kg) w danym dniu; nadpisuje pomiar z tego dnia.',
+		inputSchema: { type: 'object', properties: { weight_kg: { type: 'number', minimum: 20, maximum: 400 }, date: DATE }, required: ['weight_kg'] },
+		annotations: { idempotentHint: true },
+		run(uid, a) {
+			const w = num(a, 'weight_kg', { min: 20, max: 400, required: true })!;
+			const d = date(a);
+			upsertWeight(uid, d, Math.round(w * 10) / 10);
+			return { date: d, weight_kg: Math.round(w * 10) / 10, goal_weight_kg: getSettings(uid).goal_weight };
+		}
+	},
+	{
+		name: 'get_weight_history',
+		title: 'Historia wagi',
+		description: 'Pomiary masy ciała z ostatnich N dni i waga docelowa.',
+		inputSchema: { type: 'object', properties: { days: { type: 'integer', minimum: 1, maximum: 3650, default: 90 } } },
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			const n = num(a, 'days', { min: 1, max: 3650 }) ?? 90;
+			const from = new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
+			return {
+				weights: weightSeries(uid).filter((w) => w.date >= from).map((w) => ({ date: w.date, weight_kg: w.weight })),
+				goal_weight_kg: getSettings(uid).goal_weight
+			};
+		}
+	}
+];
+
+// ---- JSON-RPC ----
+
+interface RpcRequest {
+	jsonrpc: '2.0';
+	id?: string | number | null;
+	method: string;
+	params?: Json;
+}
+const ok = (id: RpcRequest['id'], result: unknown) => ({ jsonrpc: '2.0', id, result });
+const fail = (id: RpcRequest['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
+
+/** Obsługuje jedną wiadomość; dla notyfikacji (bez id) zwraca null. */
+export async function handleRpc(msg: unknown, user: User): Promise<object | null> {
+	const req = msg as RpcRequest;
+	if (!req || req.jsonrpc !== '2.0' || typeof req.method !== 'string') return fail(null, -32600, 'Invalid Request');
+	const isNotification = req.id === undefined;
+	if (isNotification) return null;
+
+	switch (req.method) {
+		case 'initialize': {
+			const asked = String(req.params?.protocolVersion ?? '');
+			return ok(req.id, {
+				protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
+				capabilities: { tools: { listChanged: false } },
+				serverInfo: SERVER_INFO,
+				instructions: INSTRUCTIONS
+			});
+		}
+		case 'ping':
+			return ok(req.id, {});
+		case 'tools/list':
+			return ok(req.id, {
+				tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }))
+			});
+		case 'tools/call': {
+			const name = req.params?.name;
+			const tool = TOOLS.find((t) => t.name === name);
+			if (!tool) return fail(req.id, -32602, `Nieznane narzędzie: ${String(name)}`);
+			const args = (req.params?.arguments ?? {}) as Json;
+			const start = performance.now();
+			try {
+				const result = await tool.run(user.id, args);
+				log('info', 'mcp_tool', { source: 'mcp', tool: tool.name, user_id: user.id, ms: Math.round(performance.now() - start) });
+				return ok(req.id, {
+					content: [{ type: 'text', text: JSON.stringify(result) }],
+					structuredContent: Array.isArray(result) ? { results: result } : result
+				});
+			} catch (err) {
+				const message = err instanceof Error ? err.message : String(err);
+				log(err instanceof ToolError ? 'info' : 'error', 'mcp_tool_failed', { source: 'mcp', tool: tool.name, user_id: user.id, error: err });
+				return ok(req.id, { content: [{ type: 'text', text: message }], isError: true });
+			}
+		}
+		default:
+			return fail(req.id, -32601, `Method not found: ${req.method}`);
+	}
+}
