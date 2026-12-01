@@ -1,10 +1,12 @@
-import { NUTRIENTS, pickNutrients } from '../nutrients';
+import { NUTRIENT_KEYS, NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import type { FoodEstimate, FoodItem } from '../types';
 import { env } from './env';
 import { log } from './log';
 
 const GEMINI_API_KEY = env.GEMINI_API_KEY ?? '';
-const GEMINI_MODEL = env.GEMINI_MODEL ?? 'gemini-2.5-flash';
+const GEMINI_MODEL = env.GEMINI_MODEL ?? 'gemini-3.8-flash';
+/** Drugi przebieg (mikroskładniki) — 3.6-flash ma najlepszą medianę błędu i jest ~6× szybszy. */
+const GEMINI_MICRO_MODEL = env.GEMINI_MICRO_MODEL ?? 'gemini-3.6-flash';
 
 const RULES = `Zasady:
 - Rozbij posiłek na osobne składniki (np. ryż, kurczak, sos, surówka, pieczywo, napój) i dla każdego podaj gramaturę oraz kcal, białko, tłuszcz i węglowodany dla TEJ gramatury.
@@ -52,7 +54,71 @@ export interface FoodImage {
 	mimeType: string;
 }
 
-const TIMEOUT_MS = 45_000;
+/**
+ * Zdjęcie: 3.8-flash ma p50 ~35 s, p95 ~113 s (benchmark 40 dań — doc/projects/health/BENCHMARK-MODELE.md).
+ * Analiza w tle może poczekać, więc timeout jest wysoki — użytkownik i tak nie czeka na odpowiedź.
+ */
+const TIMEOUT_MS = 120_000;
+/** Ponawiamy tylko błędy przejściowe: 402 (brak środków) i 4xx nie mają sensu. */
+const RETRY_STATUS = new Set([429, 500, 502, 503, 504]);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+interface GeminiCandidate {
+	content?: { parts?: { text?: string }[] };
+	finishReason?: string;
+}
+interface GeminiResponse {
+	candidates?: GeminiCandidate[];
+	promptFeedback?: { blockReason?: string };
+	usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+}
+
+/** generateContent z timeoutem i jednym retry na błąd przejściowy (429/5xx/timeout). */
+async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
+	const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+	for (let attempt = 1; ; attempt++) {
+		const start = performance.now();
+		let res: Response | null = null;
+		let netErr: unknown = null;
+		try {
+			res = await fetch(url, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(body),
+				signal: AbortSignal.timeout(TIMEOUT_MS)
+			});
+		} catch (err) {
+			netErr = err;
+		}
+		const ms = Math.round(performance.now() - start);
+
+		if (!res) {
+			const timeout = netErr instanceof Error && netErr.name === 'TimeoutError';
+			log('error', timeout ? 'gemini_timeout' : 'gemini_network_error', { ...ctx, ms, attempt, error: netErr });
+			if (attempt < 2) {
+				await sleep(2000);
+				continue;
+			}
+			throw new Error(timeout ? `Gemini nie odpowiedział w ${TIMEOUT_MS / 1000} s` : 'Brak połączenia z Gemini');
+		}
+
+		if (!res.ok) {
+			const detail = await res.text();
+			log('error', 'gemini_http_error', { ...ctx, ms, attempt, status: res.status, detail: detail.slice(0, 1000) });
+			if (res.status === 402) {
+				throw new Error('Skończyły się środki na koncie Gemini — doładuj je w AI Studio (ai.studio/projects)');
+			}
+			if (RETRY_STATUS.has(res.status) && attempt < 2) {
+				await sleep(2500);
+				continue;
+			}
+			throw new Error(`Gemini HTTP ${res.status}: ${detail.slice(0, 300)}`);
+		}
+
+		log('info', 'gemini_call_ok', { ...ctx, ms, attempt });
+		return (await res.json()) as GeminiResponse;
+	}
+}
 
 /** Gemini odpowiedział poprawnie, ale nie znalazł jedzenia — błąd użytkownika, nie serwera. */
 export class NoFoodError extends Error {}
@@ -60,7 +126,6 @@ export class NoFoodError extends Error {}
 export async function estimateFood(text: string, image?: FoodImage): Promise<FoodEstimate> {
 	if (!GEMINI_API_KEY) throw new Error('Brak GEMINI_API_KEY w .env');
 
-	const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_API_KEY}`;
 	const parts: Array<Record<string, unknown>> = image
 		? [
 				{ inline_data: { mime_type: image.mimeType, data: image.data } },
@@ -87,30 +152,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 	const start = performance.now();
 	const ms = () => Math.round(performance.now() - start);
 
-	let res: Response;
-	try {
-		res = await fetch(url, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body),
-			signal: AbortSignal.timeout(TIMEOUT_MS)
-		});
-	} catch (err) {
-		const timeout = err instanceof Error && err.name === 'TimeoutError';
-		log('error', timeout ? 'gemini_timeout' : 'gemini_network_error', { ...ctx, ms: ms(), error: err });
-		throw new Error(timeout ? `Gemini nie odpowiedział w ${TIMEOUT_MS / 1000} s` : 'Brak połączenia z Gemini');
-	}
-
-	if (!res.ok) {
-		const detail = await res.text();
-		log('error', 'gemini_http_error', { ...ctx, ms: ms(), status: res.status, detail: detail.slice(0, 1000) });
-		if (res.status === 402) {
-			throw new Error('Skończyły się środki na koncie Gemini — doładuj je w AI Studio (ai.studio/projects)');
-		}
-		throw new Error(`Gemini HTTP ${res.status}: ${detail.slice(0, 300)}`);
-	}
-
-	const data = await res.json();
+	const data = await postGemini(body, ctx);
 	const candidate = data?.candidates?.[0];
 	const raw = candidate?.content?.parts?.[0]?.text;
 	if (!raw) {
@@ -173,4 +215,67 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		confidence,
 		nutrients: pickNutrients(p.nutrients)
 	};
+}
+
+/**
+ * Drugi przebieg: mikroskładniki liczone z rozpoznanych gramatur (bez zdjęcia).
+ * Benchmark pokazał, że wymuszanie `nutrients` w przebiegu ze zdjęciem kosztuje ~4 pkt proc.
+ * dokładności kalorii, a ten sam model pytany osobno o skład daje najlepsze wyniki
+ * (doc/projects/health/BENCHMARK-MODELE.md).
+ */
+const MICRO_SCHEMA = {
+	type: 'OBJECT',
+	properties: Object.fromEntries(NUTRIENT_KEYS.map((k) => [k, { type: 'NUMBER' }])),
+	required: [...NUTRIENT_KEYS]
+};
+
+const MICRO_RULES = NUTRIENTS.map((n) => `${n.label} (${n.unit})`).join(', ');
+
+export async function estimateNutrients(items: FoodItem[]): Promise<Nutrients> {
+	const desc = items.map((i) => `${i.name} — ${Math.round(i.grams)} g`).join('; ');
+	const body = {
+		contents: [
+			{
+				parts: [
+					{
+						text: `Użytkownik zważył posiłek. Na podstawie tabel składu żywności policz dla CAŁOŚCI podanych gramatur: ${MICRO_RULES}.
+Sól ze smażenia i przypraw licz do sodu. Wartości muszą dotyczyć tych gramatur, nie 100 g.
+Posiłek: ${desc}`
+					}
+				]
+			}
+		],
+		generationConfig: { responseMimeType: 'application/json', responseSchema: MICRO_SCHEMA }
+	};
+	const data = await postGemini(
+		body,
+		{ source: 'gemini', mode: 'micro', model: GEMINI_MICRO_MODEL, items: items.length },
+		GEMINI_MICRO_MODEL
+	);
+	const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+	if (!raw) throw new Error('Gemini: brak odpowiedzi (mikroskładniki)');
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		throw new Error('Gemini: mikroskładniki nie są JSON');
+	}
+	const nutrients = pickNutrients(parsed);
+	if (Object.keys(nutrients).length === 0) throw new Error('Gemini: puste mikroskładniki');
+	return nutrients;
+}
+
+/** Dokłada mikroskładniki drugim przebiegiem. Błąd nie psuje posiłku — zostają wartości z modelu. */
+export async function withNutrients(food: FoodEstimate): Promise<FoodEstimate> {
+	if (!food.items?.length) return food;
+	try {
+		return { ...food, nutrients: await estimateNutrients(food.items) };
+	} catch (err) {
+		log('warn', 'gemini_micro_failed', {
+			source: 'gemini',
+			model: GEMINI_MODEL,
+			error: err instanceof Error ? err.message : String(err)
+		});
+		return food;
+	}
 }

@@ -28,8 +28,7 @@ export function db(): DatabaseSync {
 		const bf = _db.prepare('PRAGMA table_info(basic_foods)').all() as { name: string }[];
 		if (bf.length && !bf.some((c) => c.name === 'nutrients')) _db.exec('ALTER TABLE basic_foods ADD COLUMN nutrients TEXT');
 		// osobiste tokeny API (MCP) — w bazie tylko hash
-		_db.exec(`CREATE TABLE IF NOT EXISTS api_tokens (
-			id INTEGER PRIMARY KEY AUTOINCREMENT,
+		_db.exec(`CREATE TABLE IF NOT EXISTS api_tokens (			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			user_id INTEGER NOT NULL,
 			name TEXT NOT NULL,
 			token_hash TEXT NOT NULL UNIQUE,
@@ -37,8 +36,135 @@ export function db(): DatabaseSync {
 			created_at TEXT NOT NULL,
 			last_used_at TEXT
 		)`);
+		// posiłki przyjmowane „w tle” (auto-akcept ze zdjęcia): kolejka + stan przetwarzania
+		_db.exec(`CREATE TABLE IF NOT EXISTS pending_meals (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			date TEXT NOT NULL,
+			text TEXT,
+			image_b64 TEXT,
+			mime TEXT,
+			status TEXT NOT NULL DEFAULT 'queued',
+			attempts INTEGER NOT NULL DEFAULT 0,
+			log_id INTEGER,
+			error TEXT,
+			created_at TEXT NOT NULL,
+			updated_at TEXT NOT NULL
+		)`);
+		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_status ON pending_meals (status, id)');
+		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_user ON pending_meals (user_id, id DESC)');
 	}
 	return _db;
+}
+
+export interface PendingMeal {
+	id: number;
+	user_id: number;
+	date: string;
+	text: string | null;
+	image_b64: string | null;
+	mime: string | null;
+	status: 'queued' | 'processing' | 'done' | 'error';
+	attempts: number;
+	log_id: number | null;
+	error: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+export function enqueueMeal(
+	userId: number,
+	e: { date: string; text: string; image: { data: string; mimeType: string } | null }
+): number {
+	const now = new Date().toISOString();
+	const info = db()
+		.prepare(
+			`INSERT INTO pending_meals (user_id, date, text, image_b64, mime, status, attempts, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'queued', 0, ?, ?)`
+		)
+		.run(userId, e.date, e.text, e.image?.data ?? null, e.image?.mimeType ?? null, now, now);
+	return Number(info.lastInsertRowid);
+}
+
+/** Ostatnie pozycje kolejki (bez base64 — zdjęcie może mieć megabajt). */
+export function pendingMeals(userId: number, limit = 10) {
+	return db()
+		.prepare(
+			`SELECT id, status, attempts, log_id, error, created_at, updated_at, date,
+              substr(COALESCE(text, ''), 1, 80) AS text
+       FROM pending_meals WHERE user_id = ?
+       ORDER BY id DESC LIMIT ?`
+		)
+		.all(userId, limit) as unknown as Array<
+		Pick<PendingMeal, 'id' | 'status' | 'attempts' | 'log_id' | 'error' | 'created_at' | 'updated_at' | 'date'> & {
+			text: string;
+		}
+	>;
+}
+
+/** Rezerwuje najstarszą pozycję kolejki do przetworzenia (atomowo). */
+export function claimPendingMeal(): PendingMeal | null {
+	const d = db();
+	d.exec('BEGIN IMMEDIATE');
+	try {
+		const row = d.prepare(`SELECT * FROM pending_meals WHERE status = 'queued' ORDER BY id ASC LIMIT 1`).get() as
+			| unknown
+			| undefined;
+		const claimed = row as PendingMeal | undefined;
+		if (!claimed) {
+			d.exec('COMMIT');
+			return null;
+		}
+		d.prepare(`UPDATE pending_meals SET status = 'processing', updated_at = ? WHERE id = ?`).run(
+			new Date().toISOString(),
+			claimed.id
+		);
+		d.exec('COMMIT');
+		return { ...claimed, status: 'processing' };
+	} catch (err) {
+		d.exec('ROLLBACK');
+		throw err;
+	}
+}
+
+export function finishPendingMeal(id: number, logId: number): void {
+	db()
+		.prepare(
+			`UPDATE pending_meals SET status = 'done', log_id = ?, image_b64 = NULL, error = NULL, updated_at = ? WHERE id = ?`
+		)
+		.run(logId, new Date().toISOString(), id);
+}
+
+/** Błąd: przy pierwszej próbie wraca do kolejki, przy drugiej zostaje jako 'error'. */
+export function failPendingMeal(id: number, attempts: number, message: string): void {
+	const next = attempts + 1 >= 2 ? 'error' : 'queued';
+	db()
+		.prepare(`UPDATE pending_meals SET status = ?, attempts = ?, error = ?, updated_at = ? WHERE id = ?`)
+		.run(next, attempts + 1, message.slice(0, 500), new Date().toISOString(), id);
+}
+
+export function pendingMealById(id: number): PendingMeal | null {
+	return (db().prepare('SELECT * FROM pending_meals WHERE id = ?').get(id) as unknown as PendingMeal) ?? null;
+}
+
+export function cancelPendingMeal(userId: number, id: number): boolean {
+	const info = db()
+		.prepare(`DELETE FROM pending_meals WHERE id = ? AND user_id = ? AND status IN ('queued', 'error')`)
+		.run(id, userId);
+	return Number(info.changes) > 0;
+}
+
+/** Po restarcie kontenera pozycje 'processing' wracają do kolejki. */
+export function requeueStale(): number {
+	const info = db()
+		.prepare(`UPDATE pending_meals SET status = 'queued', updated_at = ? WHERE status = 'processing'`)
+		.run(new Date().toISOString());
+	return Number(info.changes);
+}
+
+export function prunePendingMeals(days = 7): void {
+	const cut = new Date(Date.now() - days * 86_400_000).toISOString();
+	db().prepare(`DELETE FROM pending_meals WHERE status IN ('done', 'error') AND updated_at < ?`).run(cut);
 }
 
 /**
@@ -176,6 +302,8 @@ export interface FoodLogMeta {
 	/** porcja w sztukach — przy zmianie ilości przeliczamy etykietę jednostki */
 	portion?: { label: string; grams: number };
 	brand?: string | null;
+	/** wpis przyjęty „w tle” (auto-akcept ze zdjęcia) — bez potwierdzenia przez użytkownika */
+	auto?: boolean;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

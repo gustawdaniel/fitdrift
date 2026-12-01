@@ -1,7 +1,8 @@
 import { json } from '@sveltejs/kit';
-import { estimateFood, NoFoodError, type FoodImage } from '../../../../lib/server/gemini';
+import { estimateFood, withNutrients, NoFoodError, type FoodImage } from '../../../../lib/server/gemini';
 import { uploadPhoto } from '../../../../lib/server/s3';
 import { log } from '../../../../lib/server/log';
+import { enqueueMeal, localDate } from '../../../../lib/server/db';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
@@ -17,11 +18,12 @@ function sniffMime(b64: string): string | null {
 }
 const MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
 
-export async function POST({ request }) {
+export async function POST({ request, locals }) {
 	let text: unknown;
 	let image: unknown;
+	let autoAccept = false;
 	try {
-		({ text, image } = await request.json());
+		({ text, image, auto_accept: autoAccept } = await request.json());
 	} catch (err) {
 		log('warn', 'estimate_bad_json', { source: 'estimate', status: 400, length: request.headers.get('content-length'), error: err });
 		return json({ error: 'Nieprawidłowy JSON.' }, { status: 400 });
@@ -54,6 +56,15 @@ export async function POST({ request }) {
 		return json({ error: 'Podaj opis posiłku (min. 3 znaki) lub zdjęcie.' }, { status: 400 });
 	}
 
+	// Auto-akcept: przyjmujemy posiłek od razu i przetwarzamy w tle (patrz mealQueue.ts).
+	// Użytkownik nie czeka ~40 s na 3.8-flash — dostaje 202 i wpis pojawi się sam.
+	if (autoAccept === true) {
+		if (!locals.user) return json({ error: 'Zaloguj się.' }, { status: 401 });
+		const id = enqueueMeal(locals.user.id, { date: localDate(), text: t, image: img ?? null });
+		log('info', 'estimate_queued', { source: 'estimate', pending_id: id, has_image: !!img, text_len: t.length });
+		return json({ queued: true, pending_id: id }, { status: 202 });
+	}
+
 	try {
 		// Zdjęcie użytkownika trafia na S3 (tak jak te z importu Lose It).
 		let photoKey: string | null = null;
@@ -67,7 +78,7 @@ export async function POST({ request }) {
 				});
 			}
 		}
-		const food = await estimateFood(t, img);
+		const food = await withNutrients(await estimateFood(t, img));
 		return json({ food, photo_key: photoKey });
 	} catch (err) {
 		// Nie 502: proxy (Cloudflare/Caddy) podmienia odpowiedzi 502 na stronę HTML.

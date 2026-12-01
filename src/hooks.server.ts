@@ -3,6 +3,10 @@ import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { sessionUser } from './lib/server/auth';
 import { getSettings } from './lib/server/db';
 import { log } from './lib/server/log';
+import { startMealQueue } from './lib/server/mealQueue';
+
+// posiłki „w tle” (auto-akcept ze zdjęcia) — worker startuje raz na proces
+startMealQueue();
 
 /** Strony i API dostępne bez logowania. */
 // /mcp ma własną autoryzację (token Bearer z Ustawień)

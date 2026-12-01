@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { goto, invalidateAll } from '$app/navigation';
+	import { onDestroy, onMount } from 'svelte';
 	import type { FoodEstimate, Per100 } from '../lib/types';
 	import BarcodeScanner from '../lib/components/BarcodeScanner.svelte';
 	import { reportError } from '../lib/report';
@@ -60,6 +61,11 @@
 	let searchResults = $state<Array<{ food: FoodEstimate; per100: Per100 | null }> | null>(null);
 	let searchTimer: ReturnType<typeof setTimeout> | null = null;
 	let photoBusy = $state(false);
+	// auto-akcept: zdjęcie idzie do kolejki serwera, wpis zapisuje się sam — bez czekania ~40 s
+	let autoAccept = $state(false);
+	type Pending = { id: number; status: 'queued' | 'processing' | 'done' | 'error'; log_id: number | null; error: string | null; text: string };
+	let pending = $state<Pending[]>([]);
+	let pendingTimer: ReturnType<typeof setInterval> | null = null;
 	let photoPreview = $state<string | null>(null);
 	let photoKey = $state<string | null>(null);
 	let cameraInput = $state<HTMLInputElement | null>(null);
@@ -265,6 +271,48 @@
 		}
 	}
 
+	function refreshPending(announce = false) {
+		return fetch('/api/food/pending')
+			.then((r) => (r.ok ? r.json() : { pending: [] }))
+			.then(async (d: { pending: Pending[] }) => {
+				const before = pending;
+				pending = d.pending;
+				const finished = pending.find(
+					(p) => p.status === 'done' && !before.some((b) => b.id === p.id && b.status === 'done')
+				);
+				if (finished) {
+					saved = 'Zapisano posiłek z kolejki';
+					await invalidateAll();
+				}
+				if (announce && !pending.some((p) => p.status === 'queued' || p.status === 'processing') && pendingTimer) {
+					clearInterval(pendingTimer);
+					pendingTimer = null;
+				}
+			})
+			.catch(() => {});
+	}
+
+	function startPolling() {
+		if (pendingTimer) return;
+		pendingTimer = setInterval(() => refreshPending(true), 5000);
+	}
+
+	async function cancelPending(id: number) {
+		try {
+			await fetch(`/api/food/pending?id=${id}`, { method: 'DELETE' });
+		} finally {
+			await refreshPending();
+		}
+	}
+
+	onMount(() => {
+		autoAccept = localStorage.getItem('fd.autoAccept') === '1';
+		void refreshPending();
+		return () => {
+			if (pendingTimer) clearInterval(pendingTimer);
+		};
+	});
+
 	async function runPhoto(file: File) {
 		photoBusy = true;
 		error = '';
@@ -277,8 +325,18 @@
 			const res = await fetch('/api/food/estimate', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ text, image })
+				body: JSON.stringify(autoAccept ? { text, image, auto_accept: true } : { text, image })
 			});
+			if (res.status === 202) {
+				// kolejka: nie czekamy — obrazek i opis są już na serwerze
+				if (photoPreview) URL.revokeObjectURL(photoPreview);
+				photoPreview = null;
+				saved = 'W kolejce — zapiszę ten posiłek automatycznie';
+				text = '';
+				await refreshPending();
+				startPolling();
+				return;
+			}
 			const d = await readJson(res, 'Błąd rozpoznawania zdjęcia');
 			setEstimate(d.food as FoodEstimate, null, 'photo');
 			photoKey = (d.photo_key as string | null) ?? null;
@@ -510,6 +568,36 @@
 			<input bind:this={cameraInput} type="file" accept="image/*" capture="environment" hidden onchange={onPhotoChange} />
 			<input bind:this={galleryInput} type="file" accept="image/*" hidden onchange={onPhotoChange} />
 		</div>
+		<label class="auto-accept">
+			<input
+				type="checkbox"
+				bind:checked={autoAccept}
+				onchange={() => localStorage.setItem('fd.autoAccept', autoAccept ? '1' : '0')}
+			/>
+			<span>Auto-akcept ze zdjęcia — zapisz w tle (nie musisz czekać)</span>
+		</label>
+		{#if pending.some((p) => p.status !== 'done')}
+			<ul class="pending">
+				{#each pending.filter((p) => p.status !== 'done') as p (p.id)}
+					<li class:done={p.status === 'done'} class:bad={p.status === 'error'}>
+						{#if p.status === 'done'}
+							<CircleCheck size={15} />
+						{:else if p.status === 'error'}
+							<TriangleAlert size={15} />
+						{:else}
+							<LoaderCircle class="spin" size={15} />
+						{/if}
+						<span class="p-text">{p.text || 'Zdjęcie posiłku'}</span>
+						<span class="p-state">
+							{p.status === 'queued' ? 'w kolejce' : p.status === 'processing' ? 'przetwarzam…' : p.status === 'done' ? 'zapisano' : (p.error ?? 'błąd')}
+						</span>
+						{#if p.status === 'queued' || p.status === 'error'}
+							<button class="p-x" onclick={() => cancelPending(p.id)} title="Anuluj"><X size={14} /></button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
 		<label class="search">
 			{#if searching}<LoaderCircle class="spin" size={18} />{:else}<Search size={18} />{/if}
 			<input bind:value={query} oninput={onSearchInput} placeholder="Szukaj produktu…" aria-label="Szukaj produktu" />
@@ -720,6 +808,15 @@
 	.kcal100 small { color: var(--text-3); font-weight: 400; }
 
 	.photo-preview { display: block; max-width: 100%; max-height: 220px; border-radius: 14px; margin: 0.75rem 0 0; }
+	.auto-accept { display: flex; align-items: center; gap: 0.45rem; font-size: 0.8rem; color: var(--text-2); margin: -0.15rem 0 0.6rem; cursor: pointer; }
+	.auto-accept input { width: 16px; height: 16px; accent-color: var(--accent, #4ade80); }
+	.pending { list-style: none; margin: 0 0 0.6rem; padding: 0; display: flex; flex-direction: column; gap: 0.3rem; }
+	.pending li { display: flex; align-items: center; gap: 0.45rem; font-size: 0.78rem; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 0.4rem 0.55rem; }
+	.pending li.done { color: var(--text-1); }
+	.pending li.bad { color: var(--bad, #f87171); }
+	.pending .p-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.pending .p-state { opacity: 0.8; white-space: nowrap; }
+	.pending .p-x { background: none; border: 0; color: inherit; padding: 0 0.1rem; cursor: pointer; opacity: 0.7; }
 	.result { margin-top: 1rem; border-top: 1px solid var(--border); padding-top: 1rem; }
 	.result-head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 	.result-head :global(.src) { background: var(--surface-2); }
