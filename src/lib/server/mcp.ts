@@ -21,6 +21,7 @@ import {
 } from './db';
 import { basicFoodToResult, searchBasicFoods } from './fdc';
 import { estimateFood } from './gemini';
+import { insights } from './insights';
 import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import { log } from './log';
 import { searchProducts, toFood } from './off';
@@ -30,7 +31,7 @@ const SERVER_INFO = { name: 'fitdrift', title: 'FitDrift', version: '1.0.0' };
 const INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
 Dodając posiłek podaj nazwę i — jeśli je znasz — kalorie i makro dla całej zjedzonej porcji. Bez kalorii aplikacja
 oszacuje je sama z nazwy i ilości (AI). Jeśli użytkownik mówi, o której jadł, przekaż time. Przed odpowiedzią
-o postępach użyj get_day lub get_summary — cele (limit kcal, minimum białka, limity węgli i tłuszczu) są w wynikach.`;
+o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, limity węgli i tłuszczu), a o tym, co najbardziej dokłada kcal/cukru/sodu i jakich witamin brakuje — get_insights.`;
 
 type Json = Record<string, unknown>;
 class ToolError extends Error {}
@@ -297,6 +298,25 @@ const TOOLS: Tool[] = [
 				},
 				goals: goals(s)
 			};
+		}
+	},
+	{
+		name: 'get_insights',
+		title: 'Insighty: top produkty i bilans mikro',
+		description:
+			'Co dołożyło najwięcej kcal, cukru i sodu w oknie dni (top produkty z udziałem %) oraz średni % normy witamin/minerałów z podziałem na niedobory i przekroczenia. Liczone tylko z dni, w których składnik był zapisany.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				days: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
+				limit: { type: 'integer', minimum: 1, maximum: 50, default: 10 }
+			}
+		},
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			const n = Math.round(num(a, 'days', { min: 1, max: 365 }) ?? 30);
+			const limit = Math.round(num(a, 'limit', { min: 1, max: 50 }) ?? 10);
+			return insights(uid, n, limit);
 		}
 	},
 	{
