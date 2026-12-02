@@ -24,3 +24,6 @@ vite.config.ts.timestamp-*
 
 # Dane osobiste — NIE commitować (zdrowie)
 data/
+
+# Wyrenderowany cloud-init z kluczami (trzymamy tylko .tmpl)
+infra/fitdrift.yaml
