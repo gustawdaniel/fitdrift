@@ -3,7 +3,7 @@
 # hoście nie ma budowania, tylko `docker compose pull` + `up -d`.
 services:
   fitdrift:
-    image: ghcr.io/gustawdaniel/brain-fitdrift:latest
+    image: ghcr.io/gustawdaniel/fitdrift:latest
     container_name: fitdrift
     restart: unless-stopped
     ports:
