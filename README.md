@@ -5,6 +5,13 @@ Self-hosted calorie and nutrition tracker with AI meal recognition. Snap a photo
 logs the meal and keeps track of your weight trend. It also exposes an MCP server, so you can log
 and query your diary from Claude or any other MCP client.
 
+<p align="center">
+  <img src="docs/screenshots/diary.png" width="200" alt="Daily diary: calories and macros">
+  <img src="docs/screenshots/meals.png" width="200" alt="Adding meals by text, photo or barcode">
+  <img src="docs/screenshots/charts.png" width="200" alt="Charts: macros by time of day, calories, weight">
+  <img src="docs/screenshots/mcp.png" width="200" alt="Connecting an AI agent over MCP">
+</p>
+
 > The UI is in Polish and dates use the `Europe/Warsaw` timezone. Food search works in Polish and English.
 
 ## Features
