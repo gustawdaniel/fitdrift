@@ -54,3 +54,7 @@ npm run build
 You can preview the production build with `npm run preview`.
 
 > To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+
+## Licencja
+
+[AGPL-3.0-only](LICENSE) © Daniel Gustaw. Jeśli udostępniasz zmodyfikowaną wersję jako usługę sieciową, musisz udostępnić jej kod źródłowy użytkownikom.
