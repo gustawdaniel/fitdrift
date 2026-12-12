@@ -3,6 +3,7 @@ import type { Cookies } from '@sveltejs/kit';
 import { env } from './env';
 import { claimLegacyData, db } from './db';
 import { log } from './log';
+import { notifyNewUser } from './notify';
 
 export interface User {
 	id: number;
@@ -192,6 +193,7 @@ export async function finishGoogleLogin(
 
 	const now = new Date().toISOString();
 	const d = db();
+	const isNew = !d.prepare('SELECT 1 FROM users WHERE google_sub = ?').get(claims.sub);
 	d.prepare(
 		`INSERT INTO users (google_sub, email, name, picture, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?)
      ON CONFLICT(google_sub) DO UPDATE SET email = excluded.email, name = excluded.name,
@@ -204,6 +206,11 @@ export async function finishGoogleLogin(
 		if (n) log('info', 'legacy_data_claimed', { source: 'auth', user_id: user.id, rows: n });
 	}
 	log('info', 'login', { source: 'auth', user_id: user.id });
+	if (isNew) {
+		const { n } = d.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number };
+		log('info', 'user_registered', { source: 'auth', user_id: user.id });
+		notifyNewUser(user, n);
+	}
 
 	const returnTo = saved.returnTo?.startsWith('/') && !saved.returnTo.startsWith('//') ? saved.returnTo : '/';
 	return { user, returnTo };

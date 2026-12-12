@@ -89,6 +89,7 @@ All settings come from environment variables (see [`.env.example`](.env.example)
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yes | OAuth client for Google sign-in |
 | `OWNER_EMAIL` | no | Owner account: sees `/errors` and inherits data created before accounts existed |
 | `ALLOWED_EMAILS` | no | Comma-separated allowlist; empty means anyone with a Google account |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Telegram notification to the owner on every new sign-up |
 | `ORIGIN` | prod | Public URL of the app, e.g. `https://fitdrift.example.com` |
 | `FDC_API_KEY` | scripts | USDA FoodData Central key for the import scripts |
 | `S3_BUCKET` | no | Bucket for meal photos (uploaded with `s3cmd`); empty means photos are not stored |
