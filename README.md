@@ -1,60 +1,135 @@
-# sv
+# FitDrift
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Self-hosted calorie and nutrition tracker with AI meal recognition. Snap a photo or type
+"two eggs and a slice of rye bread", and FitDrift estimates calories, macros and micronutrients,
+logs the meal and keeps track of your weight trend. It also exposes an MCP server, so you can log
+and query your diary from Claude or any other MCP client.
 
-## Creating a project
+> The UI is in Polish and dates use the `Europe/Warsaw` timezone. Food search works in Polish and English.
 
-If you're seeing this, you've probably already done this step. Congrats!
+## Features
 
-```sh
-# create a new project
-npx sv create my-app
-```
+- **Meal from a photo or a description.** Gemini estimates the dish, portion, kcal, macros and
+  detailed nutrients (sugars, fiber, sodium, fatty acids, vitamins, minerals). Photos are processed
+  in a background queue and the meal is accepted automatically.
+- **Barcode scanning** in the browser (ZXing) with product data from [Open Food Facts](https://world.openfoodfacts.org/).
+- **Basic foods database** from [USDA FoodData Central](https://fdc.nal.usda.gov/) with Polish
+  translations and household portions ("1 medium apple = 182 g").
+- **Weight log** with charts and a daily summary against your targets.
+- **Insights:** top products by kcal, sugars and sodium, plus a micronutrient balance.
+- **MCP server** at `/mcp` (`add_meal`, `estimate_meal`, `search_food`, `get_day`, `get_summary`,
+  `get_insights`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
+- **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
+- **Import from Lose It** (CSV export).
 
-To recreate this project with the same configuration:
+## Stack
 
-```sh
-# recreate this project
-npx sv@1.1.1 create --template minimal --types ts --no-install fitdrift
-```
+SvelteKit 3 + Svelte 5, `adapter-node`, SQLite via the built-in `node:sqlite` (Node.js 26+),
+Google Gemini, Docker.
 
-## Adding features
+## Quick start (development)
 
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
-
-```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
+Requirements: Node.js 26+ and pnpm.
 
 ```sh
-npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
+git clone https://github.com/gustawdaniel/fitdrift.git
+cd fitdrift
+make up
 ```
 
-## Building
+`make up` installs dependencies, creates `.env` from `.env.example`, imports the food database
+(when the API keys are set) and starts the dev server at <http://localhost:5173>. Every step checks
+what is already done and skips it, so you can run `make up` every time. Fill in at least
+`GEMINI_API_KEY`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`.
 
-To create a production version of your app:
+The database is created automatically in `data/fitdrift.db` (git-ignored).
+
+### Google sign-in
+
+In Google Cloud Console create an OAuth client ID (type "Web application") and add the redirect URI
+`http://localhost:5173/auth/google/callback` (and `https://<your-domain>/auth/google/callback` in production).
+
+### Food database (optional, recommended)
+
+Food search uses a local copy of USDA FoodData Central. Get a free key at
+<https://fdc.nal.usda.gov/api-key-signup>, set `FDC_API_KEY` (and `GEMINI_API_KEY` for Polish
+names) and run `make foods`, or just `make up`. It runs, only when needed:
 
 ```sh
-npm run build
+node scripts/import-fdc.mjs              # basic foods with macros
+node scripts/import-fdc-nutrients.mjs    # detailed nutrients per 100 g
+node scripts/import-fdc-portions.mjs     # household portions
+node scripts/translate-fdc.mjs           # Polish names (Gemini)
+node scripts/translate-fdc-portions.mjs  # Polish portion labels (Gemini)
 ```
 
-You can preview the production build with `npm run preview`.
+Without it, search still works with Open Food Facts only.
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+Other scripts:
 
-## Licencja
+- `scripts/import-loseit.mjs` imports a Lose It CSV export (`LOSEIT_DIR` points to the folder).
+- `scripts/backfill-nutrients.mjs` estimates missing detailed nutrients for existing meals.
 
-[AGPL-3.0-only](LICENSE) © Daniel Gustaw. Jeśli udostępniasz zmodyfikowaną wersję jako usługę sieciową, musisz udostępnić jej kod źródłowy użytkownikom.
+## Configuration
+
+All settings come from environment variables (see [`.env.example`](.env.example)).
+
+| Variable | Required | Description |
+| --- | --- | --- |
+| `GEMINI_API_KEY` | yes | Google AI Studio API key |
+| `GEMINI_MODEL` | no | Model for meal recognition (default `gemini-3.8-flash`) |
+| `GEMINI_MICRO_MODEL` | no | Model for the detailed-nutrients pass (default `gemini-3.6-flash`) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yes | OAuth client for Google sign-in |
+| `OWNER_EMAIL` | no | Owner account: sees `/errors` and inherits data created before accounts existed |
+| `ALLOWED_EMAILS` | no | Comma-separated allowlist; empty means anyone with a Google account |
+| `ORIGIN` | prod | Public URL of the app, e.g. `https://fitdrift.example.com` |
+| `FDC_API_KEY` | scripts | USDA FoodData Central key for the import scripts |
+| `S3_BUCKET` | no | Bucket for meal photos (uploaded with `s3cmd`); empty means photos are not stored |
+| `S3_PHOTO_PREFIX` | no | Key prefix inside the bucket (default `fitdrift/food-photos`) |
+| `S3_HOST`, `S3_HOST_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` | no | S3-compatible endpoint and credentials; without them `s3cmd` uses `~/.s3cfg` |
+| `OPERATOR_NAME`, `CONTACT_EMAIL` | prod | Shown in the privacy policy and terms |
+| `FITDRIFT_DB` | no | Path to the SQLite database (default `data/fitdrift.db`) |
+
+## Deployment
+
+The image is built in GitHub Actions and published to `ghcr.io/gustawdaniel/fitdrift`.
+To run it yourself, put `.env` next to [`compose.yaml`](compose.yaml) and:
+
+```sh
+docker compose up -d
+```
+
+The app listens on `127.0.0.1:3000`. Put a reverse proxy with TLS (Caddy, nginx) in front of it.
+Data lives in `./data`, so back that directory up.
+
+## MCP
+
+Create a personal token in **Settings** and add the server to your MCP client:
+
+```json
+{
+  "mcpServers": {
+    "fitdrift": {
+      "type": "http",
+      "url": "https://<your-domain>/mcp",
+      "headers": { "Authorization": "Bearer fd_..." }
+    }
+  }
+}
+```
+
+## Privacy
+
+FitDrift stores health data. Meal descriptions and photos are sent to Google Gemini for analysis,
+and search queries go to Open Food Facts. Everything else stays in your SQLite database.
+
+## Data sources
+
+- [USDA FoodData Central](https://fdc.nal.usda.gov/): public domain (CC0)
+- [Open Food Facts](https://world.openfoodfacts.org/): [ODbL](https://opendatacommons.org/licenses/odbl/1-0/)
+- [Nutrition5k](https://github.com/google-research-datasets/Nutrition5k) sample in `bench/`: CC BY 4.0
+
+## License
+
+[AGPL-3.0-only](LICENSE) © Daniel Gustaw. If you run a modified version as a network service,
+you must make its source code available to its users.

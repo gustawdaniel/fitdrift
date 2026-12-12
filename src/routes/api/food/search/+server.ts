@@ -15,18 +15,22 @@ export async function POST({ request }) {
 		return json({ error: 'Wpisz min. 2 znaki.' }, { status: 400 });
 	}
 
-	try {
+	// Oba źródła niezależnie: awaria jednego nie gasi wyników drugiego.
+	const [basicRes, offRes] = await Promise.allSettled([
 		// 1. Podstawowe produkty (USDA FDC) — pierwszeństwo.
-		const basic = (await searchBasicFoods(query)).map(basicFoodToResult);
-
+		Promise.resolve().then(() => searchBasicFoods(query).map(basicFoodToResult)),
 		// 2. Produkty markowe i reszta (Open Food Facts).
-		const off = (await searchProducts(query)).map((p) => toFood(p));
+		searchProducts(query).then((ps) => ps.map((p) => toFood(p)))
+	]);
 
-		return json({ results: [...basic, ...off] });
-	} catch (err) {
+	if (basicRes.status === 'rejected' && offRes.status === 'rejected') {
+		const err = offRes.reason;
 		return json(
 			{ error: err instanceof Error ? err.message : 'Błąd wyszukiwania' },
 			{ status: 503 }
 		);
 	}
+	const basic = basicRes.status === 'fulfilled' ? basicRes.value : [];
+	const off = offRes.status === 'fulfilled' ? offRes.value : [];
+	return json({ results: [...basic, ...off] });
 }

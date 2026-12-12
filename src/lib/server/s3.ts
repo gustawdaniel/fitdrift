@@ -16,7 +16,10 @@ if (existsSync(envPath)) {
 	}
 }
 
-const BUCKET_PREFIX = 's3://preciselab/fitdrift/food-photos';
+// S3_BUCKET puste = zdjęcia nie są zapisywane (wpis i tak powstaje).
+// Klucze w bazie są względne względem bucketu: `${S3_PHOTO_PREFIX}/<plik>`.
+const S3_BUCKET = process.env.S3_BUCKET ?? '';
+const S3_PHOTO_PREFIX = (process.env.S3_PHOTO_PREFIX || 'fitdrift/food-photos').replace(/^\/+|\/+$/g, '');
 const S3_HOST = process.env.S3_HOST ?? '';
 const S3_HOST_BUCKET = process.env.S3_HOST_BUCKET ?? '';
 const S3_ACCESS_KEY = process.env.S3_ACCESS_KEY ?? '';
@@ -39,24 +42,27 @@ function credentialArgs(): string[] {
 
 /** Usuwa zdjęcia (klucze jak z uploadPhoto) — przy usunięciu konta. */
 export function deletePhotos(keys: string[]): void {
-	const valid = keys.filter((k) => /^fitdrift\/food-photos\/[\w.-]+$/.test(k));
+	if (!S3_BUCKET) return;
+	const valid = keys.filter((k) => k.startsWith(`${S3_PHOTO_PREFIX}/`) && /^[\w.-]+$/.test(k.slice(S3_PHOTO_PREFIX.length + 1)));
 	for (let i = 0; i < valid.length; i += 50) {
-		const batch = valid.slice(i, i + 50).map((k) => `s3://preciselab/${k}`);
+		const batch = valid.slice(i, i + 50).map((k) => `s3://${S3_BUCKET}/${k}`);
 		execFileSync('s3cmd', ['del', ...credentialArgs(), ...batch], { stdio: 'pipe' });
 	}
 }
 
-export function uploadPhoto(buffer: Buffer, mimeType: string): string {
+/** Zwraca klucz obiektu albo null, gdy S3 nie jest skonfigurowane (brak S3_BUCKET). */
+export function uploadPhoto(buffer: Buffer, mimeType: string): string | null {
+	if (!S3_BUCKET) return null;
 	const ext = mimeType === 'image/png' ? 'png' : 'jpg';
 	const name = `upload-${new Date().toISOString().slice(0, 10)}-${randomUUID()}.${ext}`;
 	const dir = mkdtempSync(join(tmpdir(), 'fitdrift-'));
 	const tmp = join(dir, name);
 	writeFileSync(tmp, buffer);
 	try {
-		const args = ['put', '--acl-private', '--no-progress', ...credentialArgs(), tmp, `${BUCKET_PREFIX}/${name}`];
+		const args = ['put', '--acl-private', '--no-progress', ...credentialArgs(), tmp, `s3://${S3_BUCKET}/${S3_PHOTO_PREFIX}/${name}`];
 		execFileSync('s3cmd', args, { stdio: 'pipe' });
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
-	return `fitdrift/food-photos/${name}`;
+	return `${S3_PHOTO_PREFIX}/${name}`;
 }

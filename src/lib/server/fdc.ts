@@ -37,11 +37,17 @@ interface Row {
 	nutrients: string | null;
 }
 
+function hasTable(name: string): boolean {
+	return !!db().prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+}
+
 /** Wyszukuje lokalnie w bazie podstawowych produktów (po nazwie EN i PL). */
 export function searchBasicFoods(query: string, limit = 10): BasicFood[] {
 	const q = query.trim().toLowerCase();
 	if (q.length < 2) return [];
 	const stem = q.slice(0, 5);
+	// Świeża instalacja bez importu USDA (make up / scripts/import-fdc.mjs) — brak tabeli.
+	if (!hasTable('basic_foods')) return [];
 
 	const rows = db()
 		.prepare(
