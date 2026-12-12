@@ -36,6 +36,11 @@ export function db(): DatabaseSync {
 			created_at TEXT NOT NULL,
 			last_used_at TEXT
 		)`);
+		// dzienny licznik analiz AI na konto (aiQuota.ts)
+		_db.exec(`CREATE TABLE IF NOT EXISTS ai_usage (
+			user_id INTEGER NOT NULL, date TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (user_id, date)
+		)`);
 		// posiłki przyjmowane „w tle” (auto-akcept ze zdjęcia): kolejka + stan przetwarzania
 		_db.exec(`CREATE TABLE IF NOT EXISTS pending_meals (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -252,7 +257,7 @@ export function deleteUserData(userId: number): void {
 	const d = db();
 	d.exec('BEGIN');
 	try {
-		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens']) {
+		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals']) {
 			d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 		}
 		d.prepare('DELETE FROM users WHERE id = ?').run(userId);

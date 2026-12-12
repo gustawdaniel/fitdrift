@@ -89,6 +89,8 @@ All settings come from environment variables (see [`.env.example`](.env.example)
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yes | OAuth client for Google sign-in |
 | `OWNER_EMAIL` | no | Owner account: sees `/errors` and inherits data created before accounts existed |
 | `ALLOWED_EMAILS` | no | Comma-separated allowlist; empty means anyone with a Google account |
+| `AI_DAILY_LIMIT` | no | Daily AI meal analyses per account (photo/text and MCP); empty or 0 means no limit |
+| `UNLIMITED_EMAILS` | no | Comma-separated accounts without the AI limit (the owner is always unlimited) |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` | no | Telegram notification to the owner on every new sign-up |
 | `ORIGIN` | prod | Public URL of the app, e.g. `https://fitdrift.example.com` |
 | `FDC_API_KEY` | scripts | USDA FoodData Central key for the import scripts |

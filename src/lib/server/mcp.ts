@@ -21,6 +21,7 @@ import {
 } from './db';
 import { basicFoodToResult, searchBasicFoods } from './fdc';
 import { estimateFood } from './gemini';
+import { QuotaError, takeAiQuota } from './aiQuota';
 import { insights } from './insights';
 import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import { log } from './log';
@@ -35,6 +36,17 @@ o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, l
 
 type Json = Record<string, unknown>;
 class ToolError extends Error {}
+
+/** Szacunek AI z dziennego limitu konta (aiQuota.ts); wyczerpany limit = błąd narzędzia dla agenta. */
+function estimateWithQuota(uid: number, description: string) {
+	try {
+		takeAiQuota(uid);
+	} catch (err) {
+		if (err instanceof QuotaError) throw new ToolError(`${err.message} Możesz podać calories/protein_g/carbs_g/fat_g samodzielnie.`);
+		throw err;
+	}
+	return estimateFood(description);
+}
 
 // ---- walidacja argumentów ----
 
@@ -201,7 +213,7 @@ const TOOLS: Tool[] = [
 			let estimated = false;
 			let note: string | null = null;
 			if (calories == null) {
-				const est = await estimateFood(quantity != null ? `${name}, ${quantity} ${unit}` : name);
+				const est = await estimateWithQuota(uid, quantity != null ? `${name}, ${quantity} ${unit}` : name);
 				calories = est.calories;
 				protein ??= est.protein_g;
 				carbs ??= est.carbs_g;
@@ -245,8 +257,8 @@ const TOOLS: Tool[] = [
 			required: ['description']
 		},
 		annotations: { readOnlyHint: true },
-		async run(_uid, a) {
-			const e = await estimateFood(str(a, 'description', true)!);
+		async run(uid, a) {
+			const e = await estimateWithQuota(uid, str(a, 'description', true)!);
 			return { name: e.name, quantity: e.quantity, unit: e.unit, kcal: e.calories, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, nutrients: e.nutrients, items: e.items, confidence: e.confidence, note: e.note };
 		}
 	},

@@ -3,6 +3,7 @@ import { estimateFood, withNutrients, NoFoodError, type FoodImage } from '../../
 import { uploadPhoto } from '../../../../lib/server/s3';
 import { log } from '../../../../lib/server/log';
 import { enqueueMeal, localDate } from '../../../../lib/server/db';
+import { QuotaError, refundAiQuota, takeAiQuota } from '../../../../lib/server/aiQuota';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
 
@@ -56,11 +57,20 @@ export async function POST({ request, locals }) {
 		return json({ error: 'Podaj opis posiłku (min. 3 znaki) lub zdjęcie.' }, { status: 400 });
 	}
 
+	if (!locals.user) return json({ error: 'Zaloguj się.' }, { status: 401 });
+	const uid = locals.user.id;
+	try {
+		takeAiQuota(uid);
+	} catch (err) {
+		if (!(err instanceof QuotaError)) throw err;
+		log('info', 'ai_quota_exceeded', { source: 'estimate', user_id: uid, status: 429 });
+		return json({ error: err.message }, { status: 429 });
+	}
+
 	// Auto-akcept: przyjmujemy posiłek od razu i przetwarzamy w tle (patrz mealQueue.ts).
 	// Użytkownik nie czeka ~40 s na 3.8-flash — dostaje 202 i wpis pojawi się sam.
 	if (autoAccept === true) {
-		if (!locals.user) return json({ error: 'Zaloguj się.' }, { status: 401 });
-		const id = enqueueMeal(locals.user.id, { date: localDate(), text: t, image: img ?? null });
+		const id = enqueueMeal(uid, { date: localDate(), text: t, image: img ?? null });
 		log('info', 'estimate_queued', { source: 'estimate', pending_id: id, has_image: !!img, text_len: t.length });
 		return json({ queued: true, pending_id: id }, { status: 202 });
 	}
@@ -81,6 +91,7 @@ export async function POST({ request, locals }) {
 		const food = await withNutrients(await estimateFood(t, img));
 		return json({ food, photo_key: photoKey });
 	} catch (err) {
+		if (!(err instanceof NoFoodError)) refundAiQuota(uid);
 		// Nie 502: proxy (Cloudflare/Caddy) podmienia odpowiedzi 502 na stronę HTML.
 		return json(
 			{ error: err instanceof Error ? err.message : 'Błąd estymacji' },
