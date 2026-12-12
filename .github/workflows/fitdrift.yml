@@ -1,24 +1,27 @@
 name: Build and deploy FitDrift
 
+# Repo jest publiczne: wszystko biegnie na runnerach GitHuba (żadnego self-hosted —
+# PR z forka nie może dostać się do naszej maszyny). Deploy tylko z push na main
+# lub ręcznie; PR-y z forków nie widzą sekretów ani środowiska `production`.
 on:
   push:
     branches:
       - main
   workflow_dispatch:
 
-# Jeden builder keep-state na workflow: dwa równoległe uruchomienia walczą o buildkitd,
-# a obraz i tak ma powstać z najnowszego commita.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build-and-push:
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -28,9 +31,6 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
-        with:
-          name: brain-fitdrift
-          keep-state: true
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
@@ -50,6 +50,9 @@ jobs:
 
       - name: Build and push Docker image
         uses: docker/build-push-action@v7
+        env:
+          # nie publikuj artefaktu .dockerbuild (rekord builda) — repo jest publiczne
+          DOCKER_BUILD_RECORD_UPLOAD: false
         with:
           context: .
           file: ./Dockerfile
@@ -57,10 +60,15 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy:
     needs: build-and-push
-    runs-on: [self-hosted, linux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # Środowisko z regułą "tylko gałąź main" (Settings → Environments → production)
+    environment: production
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -76,10 +84,13 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 644 ~/.ssh/known_hosts
 
-      - name: Deploy (compose.yml over stdin, pull + up on host)
+      # Klucz ma w authorized_keys forced command (deploy-dispatch.sh) — umie tylko "deploy".
+      - name: Deploy (compose.yaml over stdin, pull + up on host)
+        env:
+          DEPLOY_HOST: ${{ secrets.FITDRIFT_DEPLOY_HOST }}
         run: |
           ssh -i ~/.ssh/fitdrift_deploy \
               -o IdentitiesOnly=yes \
               -o UserKnownHostsFile=~/.ssh/known_hosts \
               -o StrictHostKeyChecking=yes \
-              root@lexidrift deploy < compose.yaml
+              "$DEPLOY_HOST" deploy < compose.yaml
