@@ -1,5 +1,5 @@
 # Stage 1: Build
-FROM node:26-alpine AS builder
+FROM node:26.15.1-alpine AS builder
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN pnpm run build
 RUN CI=true pnpm prune --prod
 
 # Stage 2: Runner
-FROM node:26-alpine AS runner
+FROM node:26.15.1-alpine AS runner
 
 WORKDIR /app
 
