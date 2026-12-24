@@ -3,7 +3,9 @@
 	import GoalChart from '../../lib/components/GoalChart.svelte';
 	import WeightChart from '../../lib/components/WeightChart.svelte';
 	import MacroHourChart from '../../lib/components/MacroHourChart.svelte';
+	import WeekdayHeatmap from '../../lib/components/WeekdayHeatmap.svelte';
 	import Clock from '@lucide/svelte/icons/clock';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Flame from '../../lib/components/KcalIcon.svelte';
 	import Beef from '@lucide/svelte/icons/beef';
@@ -105,6 +107,11 @@
 		{:else}
 			<p class="muted">Brak wpisów z godziną w tym okresie. Godzina zapisuje się przy dodawaniu posiłku w bieżącym dniu.</p>
 		{/if}
+	</section>
+
+	<section class="card" id="patterns">
+		<h2 class="card-title"><CalendarDays size={17} />Wzorce tygodnia</h2>
+		<WeekdayHeatmap patterns={data.patterns} />
 	</section>
 
 	{#each METRICS as m (m.key)}

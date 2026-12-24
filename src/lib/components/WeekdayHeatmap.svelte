@@ -76,10 +76,11 @@
 
 <div class="wh">
 	{#if !patterns.enough_data}
+		{@const most = Math.max(0, ...patterns.weekdays.map((w) => w.days))}
 		<p class="state">
-			Za mało danych na wnioski. Potrzeba co najmniej {days(patterns.thresholds.min_logged_days)} z wpisami
-			(masz {days(patterns.logged_days)}) i po co najmniej {days(patterns.thresholds.min_days_per_weekday)}
-			danego dnia tygodnia.
+			Za mało danych na wnioski. Dni z wpisami: {patterns.logged_days} (potrzeba co najmniej
+			{patterns.thresholds.min_logged_days}), a najwięcej dni jednego dnia tygodnia to {most} (potrzeba co
+			najmniej {patterns.thresholds.min_days_per_weekday}).
 		</p>
 	{:else if patterns.conclusions.length === 0}
 		<p class="state">Brak wyraźnych wzorców: żaden dzień tygodnia ani pora nie odbiega wyraźnie od średniej.</p>
@@ -206,6 +207,9 @@
 			Pominięto {days(tod.skipped_days)}, w których zbyt wiele kcal nie ma godziny.
 		{/if}
 		Dni bez wpisów to brak danych, nie zero. Dzisiejszy dzień nie jest liczony. Strefa czasowa: {patterns.timezone}.
+		Wniosek pojawia się dopiero przy różnicy co najmniej {patterns.thresholds.min_diff_kcal} kcal (cały dzień) lub
+		{patterns.thresholds.min_part_diff_kcal} kcal (pora dnia), utrzymanej w co najmniej
+		{patterns.thresholds.min_consistent_pct}% dni danego dnia tygodnia i wyraźnej względem zwykłego rozrzutu.
 	</p>
 </div>
 
@@ -279,6 +283,6 @@
 		thead th { font-size: 0.64rem; letter-spacing: -0.01em; }
 		.hrs { font-size: 0.6rem; }
 		th.day, td.day { padding-left: 0.25rem; }
-		.cell { font-size: 0.72rem; }
+		.cell { font-size: 0.68rem; letter-spacing: -0.01em; }
 	}
 </style>
