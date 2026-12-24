@@ -130,6 +130,25 @@ describe('progi wniosków', () => {
 		expect(p.conclusions).toEqual([]);
 	});
 
+	it('20 dni z wpisami rozstrzelonych na 30 dni to nadal za mało, choć sobót jest 4', () => {
+		// próg 21 dni łącznie obowiązuje nawet, gdy jeden dzień tygodnia ma już MIN_DAYS_PER_WEEKDAY dni
+		const skip = new Set([0, 1, 2, 3, 5, 6, 7, 8, 9, 10]); // 10 dni bez wpisów; soboty (i = 4, 11, 18, 25) zostają
+		const entry = (i: number) => eat(addDays(LAST, -i), weekdayOf(addDays(LAST, -i)) === SAT ? 4000 : 2000);
+		for (let i = 0; i < 30; i++) if (!skip.has(i)) entry(i);
+		const p = run();
+		expect(p.logged_days).toBe(MIN_LOGGED_DAYS - 1);
+		expect(p.weekdays[SAT].days).toBeGreaterThanOrEqual(MIN_DAYS_PER_WEEKDAY);
+		expect(p.enough_data).toBe(false);
+		expect(p.conclusions).toEqual([]);
+
+		// jeden dzień więcej (poza sobotą) i ten sam wzorzec już się liczy
+		entry(0);
+		const q = run();
+		expect(q.logged_days).toBe(MIN_LOGGED_DAYS);
+		expect(q.enough_data).toBe(true);
+		expect(q.conclusions.filter((c) => c.kind === 'weekday').map((c) => c.weekday)).toEqual([SAT]);
+	});
+
 	it('jedna uczta nie robi wzorca, także dla pory dnia', () => {
 		fill(28, () => 2000);
 		eat('2026-12-19', 3500, '21:00');
@@ -181,6 +200,113 @@ describe('oś pory dnia', () => {
 			eat('2026-12-19', 700, time);
 			expect(run().time_of_day.cells.filter((c) => c.average_kcal).map((c) => c.part), time).toEqual([part]);
 		}
+	});
+});
+
+describe('progi różnicy kcal', () => {
+	/** 56 dni: 8 sobót po 2000 + excess, reszta po 2000; zwraca wnioski o całych sobotach. */
+	const satExcess = (excess: number) => {
+		db().exec('DELETE FROM food_logs');
+		fill(56, (w) => (w === SAT ? 2000 + excess : 2000));
+		return run().conclusions.filter((c) => c.kind === 'weekday' && c.weekday === SAT);
+	};
+
+	it('cały dzień: 149 kcal za mało, 150 i 200 to wniosek', () => {
+		// przy 8 sobotach na 56 dni różnica względem średniej to 6/7 nadwyżki nad 2000 kcal
+		expect(satExcess(174)).toEqual([]); // 149,1 kcal
+		expect(satExcess(175)).toHaveLength(1); // 150,0 kcal
+		expect(satExcess(175)[0].diff_kcal).toBe(150);
+		expect(satExcess(233)[0].diff_kcal).toBe(200); // łapie próg podniesiony do 300
+	});
+
+	/** 56 dni po 2000 kcal w południe ( wszystkie z godziną) + extra wieczorem w soboty. */
+	const satEvening = (extra: number) => {
+		db().exec('DELETE FROM food_logs');
+		fill(56, () => 2000, '12:30');
+		for (let i = 0; i < 56; i++) {
+			const date = addDays(LAST, -i);
+			if (weekdayOf(date) === SAT) eat(date, extra, '20:00');
+		}
+		return run().conclusions.filter((c) => c.kind === 'weekday_part');
+	};
+
+	it('pora dnia: 99 kcal za mało, 100 i 340 to wniosek', () => {
+		// sobota należy do 1/7 dni, więc średnia wszystkich wieczorów to extra/7, a różnica 6/7 * extra
+		expect(satEvening(116)).toEqual([]); // 99,4 kcal
+		expect(satEvening(117)).toHaveLength(1); // 100,3 kcal
+		expect(satEvening(117)[0].diff_kcal).toBe(100);
+		expect(satEvening(400)[0].diff_kcal).toBe(343); // łapie próg podniesiony do 400
+	});
+
+	it('najwyżej 3 wnioski o porach dnia, od najsilniejszego', () => {
+		db().exec('DELETE FROM food_logs');
+		// równe 56 dni: 2000 kcal w południe i 300 wieczorem; cztery dni tygodnia mają nadwyżkę,
+		// każdy w innej porze dnia, więc wszystkie 4 przechodzą progi (z limitem 10 byłoby ich 4)
+		const boost: Record<number, [string, number]> = {
+			3: ['00:30', 800], // czwartek w nocy
+			4: ['16:00', 1200], // piątek po południu
+			5: ['20:00', 2000], // sobota wieczorem
+			6: ['08:00', 1500] // niedziela rano
+		};
+		for (let i = 0; i < 56; i++) {
+			const date = addDays(LAST, -i);
+			eat(date, 2000, '12:30');
+			eat(date, 300, '19:55');
+			const b = boost[weekdayOf(date)];
+			if (b) eat(date, b[1], b[0]);
+		}
+		const parts = run().conclusions.filter((c) => c.kind === 'weekday_part');
+		expect(parts.map((c) => `${c.weekday}:${c.part}`)).toEqual(['5:evening', '6:morning', '4:afternoon']);
+		expect(parts[0].diff_kcal).toBeGreaterThan(parts[1].diff_kcal);
+		expect(parts[1].diff_kcal).toBeGreaterThan(parts[2].diff_kcal);
+	});
+
+	it('wnioski o całych dniach są od najsilniejszego', () => {
+		fill(56, (w) => (w === SAT ? 2400 : w === SUN ? 2700 : 2000));
+		const whole = run().conclusions.filter((c) => c.kind === 'weekday');
+		expect(whole.map((c) => c.weekday)).toEqual([SUN, SAT]);
+		expect(whole[0].diff_kcal).toBeGreaterThan(whole[1].diff_kcal);
+	});
+
+	it('dzień z 90% kcal z godziną wchodzi na oś pór, 89% już nie', () => {
+		eat('2026-12-19', 900, '12:30'); // sobota: dokładnie 90% z godziną
+		eat('2026-12-19', 100, null);
+		eat('2026-12-18', 890, '12:30'); // piątek: 89%
+		eat('2026-12-18', 110, null);
+		const p = run();
+		expect(p.time_of_day).toMatchObject({ days: 1, skipped_days: 1 });
+		expect(cell(p, SAT, 'midday').average_kcal).toBe(900);
+		expect(cell(p, 4, 'midday').average_kcal).toBeNull();
+	});
+});
+
+describe('time_of_day.enough_data', () => {
+	it('same równe dni, ale godziny tylko w 10 dniach: całych dni ocena jest, pór jeszcze nie', () => {
+		fill(10, () => 2000);
+		for (let i = 10; i < 60; i++) eat(addDays(LAST, -i), 2000, null);
+		const p = run();
+		expect(p.enough_data).toBe(true);
+		expect(p.time_of_day).toMatchObject({ days: 10, enough_data: false });
+		expect(p.conclusions).toEqual([]);
+	});
+
+	it('brak godzin w ogóle i cztery dni jednego tygodnia', () => {
+		fill(28, () => 2000, null);
+		expect(run().time_of_day.enough_data).toBe(false);
+
+		db().exec('DELETE FROM food_logs');
+		fill(28, () => 2000);
+		const p = run();
+		expect(p.time_of_day.days).toBe(28);
+		expect(p.time_of_day.enough_data).toBe(true);
+	});
+
+	it('dość dni z godzinami, ale żaden dzień tygodnia nie ma ich 4', () => {
+		// 21 dni z godzinami, po 3 każdy dzień tygodnia
+		fill(21, () => 2000);
+		const p = run();
+		expect(p.time_of_day.days).toBe(21);
+		expect(p.time_of_day.enough_data).toBe(false);
 	});
 });
 

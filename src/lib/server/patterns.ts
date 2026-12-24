@@ -90,8 +90,9 @@ function sentence(weekday: number, part: DayPart | null, diff: number): string {
 
 /** Średnia energia wg dnia tygodnia i pory dnia w `days` zamkniętych dniach; `now` tylko do testów. */
 export function weekdayPatterns(userId: number, days = PATTERN_DAYS, now = new Date()): WeekdayPatterns {
+	const span = Math.max(1, Math.trunc(days));
 	const to = addDays(localDate(now), -1);
-	const from = addDays(to, -(days - 1));
+	const from = addDays(to, -(span - 1));
 	const hour = 'CAST(substr(eaten_time, 1, 2) AS INTEGER)';
 	const partSums = DAY_PARTS.map(
 		(p) => `SUM(CASE WHEN ${hour} >= ${p.from} AND ${hour} < ${p.to} THEN calories ELSE 0 END) AS ${p.key}`
@@ -113,7 +114,8 @@ export function weekdayPatterns(userId: number, days = PATTERN_DAYS, now = new D
 	}));
 
 	const sinceTimes = logged.filter((d) => d.date >= TIMES_SINCE);
-	const timed = sinceTimes.filter((d) => (d.timed_kcal / d.kcal) * 100 >= MIN_TIMED_KCAL_PCT);
+	// mnożenie zamiast dzielenia: 900/1000 kcal to dokładnie 90%, bez błędu zaokrąglenia float
+	const timed = sinceTimes.filter((d) => d.timed_kcal * 100 >= d.kcal * MIN_TIMED_KCAL_PCT);
 
 	const weekdays: WeekdayPatterns['weekdays'] = [];
 	const cells: WeekdayPatterns['time_of_day']['cells'] = [];
@@ -162,14 +164,15 @@ export function weekdayPatterns(userId: number, days = PATTERN_DAYS, now = new D
 	byPart.sort(strongest);
 
 	return {
-		window: { from, to, days },
+		window: { from, to, days: span },
 		timezone: 'Europe/Warsaw',
 		thresholds: {
 			min_logged_days: MIN_LOGGED_DAYS,
 			min_days_per_weekday: MIN_DAYS_PER_WEEKDAY,
 			min_diff_kcal: MIN_DIFF_KCAL,
 			min_part_diff_kcal: MIN_PART_DIFF_KCAL,
-			min_consistent_pct: MIN_CONSISTENT_PCT
+			min_consistent_pct: MIN_CONSISTENT_PCT,
+			max_part_conclusions: MAX_PART_CONCLUSIONS
 		},
 		weekdays,
 		logged_days: logged.length,
@@ -179,6 +182,7 @@ export function weekdayPatterns(userId: number, days = PATTERN_DAYS, now = new D
 			from: from > TIMES_SINCE ? from : TIMES_SINCE,
 			days: timed.length,
 			skipped_days: sinceTimes.length - timed.length,
+			enough_data: timed.length >= MIN_LOGGED_DAYS && cells.some((c) => c.enough_data),
 			cells
 		},
 		enough_data: logged.length >= MIN_LOGGED_DAYS && weekdays.some((w) => w.enough_data),

@@ -46,6 +46,8 @@ export interface WeekdayPatterns {
 		min_diff_kcal: number;
 		min_part_diff_kcal: number;
 		min_consistent_pct: number;
+		/** ile najwyżej wniosków o porach dnia trafia do conclusions (wnioski o całych dniach bez limitu) */
+		max_part_conclusions: number;
 	};
 	/** całe dni, także sprzed zapisu godzin; average_kcal = null, gdy brak dni z wpisami */
 	weekdays: { weekday: number; days: number; average_kcal: number | null; enough_data: boolean }[];
@@ -59,6 +61,8 @@ export interface WeekdayPatterns {
 		days: number;
 		/** dni z wpisami od `from`, pominięte, bo zbyt wiele kcal nie ma godziny */
 		skipped_days: number;
+		/** false = pór dnia jeszcze nie oceniamy: za mało dni z godzinami albo żaden dzień tygodnia nie ma dość dni */
+		enough_data: boolean;
 		/** zawsze 35 komórek: weekday 0..6 × DAY_PARTS; average_kcal = null, gdy days = 0 (0 = nic nie jedzono o tej porze) */
 		cells: { weekday: number; part: DayPart; days: number; average_kcal: number | null; enough_data: boolean }[];
 	};

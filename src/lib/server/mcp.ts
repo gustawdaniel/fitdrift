@@ -316,7 +316,7 @@ const TOOLS: Tool[] = [
 		name: 'get_insights',
 		title: 'Insighty: top produkty, bilans mikro i wzorce tygodnia',
 		description:
-			'Co dołożyło najwięcej kcal, cukru i sodu w oknie dni (top produkty z udziałem %) oraz średni % normy witamin/minerałów z podziałem na niedobory i przekroczenia. Liczone tylko z dni, w których składnik był zapisany. Do tego weekday_patterns: średnie kcal wg dnia tygodnia i pory dnia (co najmniej 90 dni) z gotowymi wnioskami w conclusions; pusta lista = brak wyraźnego wzorca albo za mało danych (enough_data).',
+			'Co dołożyło najwięcej kcal, cukru i sodu w oknie dni (top produkty z udziałem %) oraz średni % normy witamin/minerałów z podziałem na niedobory i przekroczenia. Liczone tylko z dni, w których składnik był zapisany. Do tego weekday_patterns: średnie kcal wg dnia tygodnia i pory dnia (co najmniej 90 dni) z gotowymi wnioskami w conclusions; pusta lista = brak wyraźnego wzorca albo za mało danych (enough_data); time_of_day.enough_data mówi, czy oceniano już także pory dnia (dni z godzinami od 2026-10-29), a conclusions o porach to najwyżej 3 najsilniejsze.',
 		inputSchema: {
 			type: 'object',
 			properties: {

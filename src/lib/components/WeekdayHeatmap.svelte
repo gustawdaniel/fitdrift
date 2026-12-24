@@ -32,6 +32,7 @@
 
 	const tod = $derived(patterns.time_of_day);
 	const hasMap = $derived(tod.days > 0);
+	const hasPartConclusion = $derived(patterns.conclusions.some((c) => c.kind === 'weekday_part'));
 	const cellAt = $derived.by(() => {
 		const map = new Map<string, WeekdayPatterns['time_of_day']['cells'][number]>();
 		for (const c of tod.cells) map.set(`${c.weekday}:${c.part}`, c);
@@ -82,19 +83,34 @@
 			{patterns.thresholds.min_logged_days}), a najwięcej dni jednego dnia tygodnia to {most} (potrzeba co
 			najmniej {patterns.thresholds.min_days_per_weekday}).
 		</p>
-	{:else if patterns.conclusions.length === 0}
-		<p class="state">Brak wyraźnych wzorców: żaden dzień tygodnia ani pora nie odbiega wyraźnie od średniej.</p>
 	{:else}
-		<ul class="concl">
-			{#each patterns.conclusions as c, i (i)}
-				<li>
-					<span class="ic" aria-hidden="true">
-						{#if c.diff_kcal >= 0}<ArrowUp size={16} />{:else}<ArrowDown size={16} />{/if}
-					</span>
-					<span>{c.text} <span class="n">{fromDays(c.days)}</span></span>
-				</li>
-			{/each}
-		</ul>
+		{#if patterns.conclusions.length}
+			<ul class="concl">
+				{#each patterns.conclusions as c, i (i)}
+					<li>
+						<span class="ic" aria-hidden="true">
+							{#if c.diff_kcal >= 0}<ArrowUp size={16} />{:else}<ArrowDown size={16} />{/if}
+						</span>
+						<span>{c.text} <span class="n">{fromDays(c.days)}</span></span>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="state">
+				{tod.enough_data
+					? 'Brak wyraźnych wzorców: żaden dzień tygodnia ani pora dnia nie odbiega wyraźnie od średniej.'
+					: 'Żaden dzień tygodnia z wystarczającą liczbą dni nie odbiega wyraźnie od średniej.'}
+			</p>
+		{/if}
+		{#if hasMap && !tod.enough_data}
+			<p class="state">
+				Pór dnia jeszcze nie oceniamy: dni z godzinami {tod.days}, potrzeba co najmniej
+				{patterns.thresholds.min_logged_days} (i co najmniej {patterns.thresholds.min_days_per_weekday} dni
+				danego dnia tygodnia).
+			</p>
+		{:else if tod.enough_data && patterns.conclusions.length > 0 && !hasPartConclusion}
+			<p class="state">Pory dnia: żadna pora nie odbiega wyraźnie od średniej.</p>
+		{/if}
 	{/if}
 
 	{#if !hasMap}
@@ -175,7 +191,7 @@
 
 	<div class="legend">
 		{#if hasMap}
-			<div class="scale" aria-label="Skala: średnie kcal w porze dnia">
+			<div class="scale" role="group" aria-label="Skala: średnie kcal w porze dnia">
 				<span class="sw zero">0</span>
 				{#each legendSteps as s (s.lvl)}
 					<span class="sw" class:top={s.lvl === STEPS.length} style:background={stepBg(s.lvl)}>{fmt(s.upTo)}</span>
@@ -210,6 +226,8 @@
 		Wniosek pojawia się dopiero przy różnicy co najmniej {patterns.thresholds.min_diff_kcal} kcal (cały dzień) lub
 		{patterns.thresholds.min_part_diff_kcal} kcal (pora dnia), utrzymanej w co najmniej
 		{patterns.thresholds.min_consistent_pct}% dni danego dnia tygodnia i wyraźnej względem zwykłego rozrzutu.
+		Pokazujemy wszystkie wnioski o całych dniach i najwyżej {patterns.thresholds.max_part_conclusions} najsilniejsze
+		wnioski o porach dnia.
 	</p>
 </div>
 
