@@ -23,7 +23,8 @@ and query your diary from Claude or any other MCP client.
 - **Basic foods database** from [USDA FoodData Central](https://fdc.nal.usda.gov/) with Polish
   translations and household portions ("1 medium apple = 182 g").
 - **Weight log** with charts and a daily summary against your targets.
-- **Insights:** top products by kcal, sugars and sodium, plus a micronutrient balance.
+- **Insights:** top products by kcal, sugars and sodium, a micronutrient balance, and
+  weekday by time of day patterns (conclusions appear only with enough data).
 - **MCP server** at `/mcp` (`add_meal`, `estimate_meal`, `search_food`, `get_day`, `get_summary`,
   `get_insights`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
 - **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
