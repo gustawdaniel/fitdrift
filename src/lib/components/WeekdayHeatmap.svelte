@@ -98,8 +98,8 @@
 		{:else}
 			<p class="state">
 				{tod.enough_data
-					? 'Brak wyraźnych wzorców: żaden dzień tygodnia ani pora dnia nie odbiega wyraźnie od średniej.'
-					: 'Żaden dzień tygodnia z wystarczającą liczbą dni nie odbiega wyraźnie od średniej.'}
+					? `Brak wyraźnych wzorców: żaden dzień tygodnia z co najmniej ${patterns.thresholds.min_days_per_weekday} dniami ani pora dnia nie odbiega wyraźnie od średniej.`
+					: `Żaden dzień tygodnia z co najmniej ${patterns.thresholds.min_days_per_weekday} dniami nie odbiega wyraźnie od średniej.`}
 			</p>
 		{/if}
 		{#if hasMap && !tod.enough_data}

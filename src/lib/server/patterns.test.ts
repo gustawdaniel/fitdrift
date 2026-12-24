@@ -301,6 +301,19 @@ describe('time_of_day.enough_data', () => {
 		expect(p.time_of_day.enough_data).toBe(true);
 	});
 
+	it('4 soboty z godzinami przy mniej niż 21 dniach z godzinami to jeszcze za mało', () => {
+		// same soboty mają dość dni (ich komórki mają enough_data), ale łącznie dni z godzinami jest 8
+		for (let i = 0; i < 35; i++) {
+			const date = addDays(LAST, -i);
+			if (i < 8 || weekdayOf(date) === SAT) eat(date, 2000);
+		}
+		const p = run();
+		expect(p.time_of_day.days).toBeLessThan(MIN_LOGGED_DAYS);
+		expect(p.weekdays[SAT].enough_data).toBe(true);
+		expect(p.time_of_day.cells.some((c) => c.enough_data)).toBe(true);
+		expect(p.time_of_day.enough_data).toBe(false);
+	});
+
 	it('dość dni z godzinami, ale żaden dzień tygodnia nie ma ich 4', () => {
 		// 21 dni z godzinami, po 3 każdy dzień tygodnia
 		fill(21, () => 2000);
