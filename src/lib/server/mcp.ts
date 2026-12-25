@@ -32,7 +32,7 @@ const SERVER_INFO = { name: 'fitdrift', title: 'FitDrift', version: '1.0.0' };
 const INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
 Dodając posiłek podaj nazwę i — jeśli je znasz — kalorie i makro dla całej zjedzonej porcji. Bez kalorii aplikacja
 oszacuje je sama z nazwy i ilości (AI). Jeśli użytkownik mówi, o której jadł, przekaż time. Przed odpowiedzią
-o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, limity węgli i tłuszczu), a o tym, co najbardziej dokłada kcal/cukru/sodu i jakich witamin brakuje — get_insights.`;
+o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, limity węgli i tłuszczu), a o tym, co najbardziej dokłada kcal/cukru/sodu i jakich witamin brakuje i w które dni tygodnia je więcej — get_insights.`;
 
 type Json = Record<string, unknown>;
 class ToolError extends Error {}
@@ -314,9 +314,9 @@ const TOOLS: Tool[] = [
 	},
 	{
 		name: 'get_insights',
-		title: 'Insighty: top produkty i bilans mikro',
+		title: 'Insighty: top produkty, bilans mikro i wzorce tygodnia',
 		description:
-			'Co dołożyło najwięcej kcal, cukru i sodu w oknie dni (top produkty z udziałem %) oraz średni % normy witamin/minerałów z podziałem na niedobory i przekroczenia. Liczone tylko z dni, w których składnik był zapisany.',
+			'Co dołożyło najwięcej kcal, cukru i sodu w oknie dni (top produkty z udziałem %) oraz średni % normy witamin/minerałów z podziałem na niedobory i przekroczenia. Liczone tylko z dni, w których składnik był zapisany. Do tego weekday_patterns: średnie kcal wg dnia tygodnia i pory dnia (co najmniej 90 dni) z gotowymi wnioskami w conclusions; pusta lista = brak wyraźnego wzorca albo za mało danych (enough_data); time_of_day.enough_data mówi, czy oceniano już także pory dnia (dni z godzinami od 2026-10-29), a conclusions o porach to najwyżej 3 najsilniejsze.',
 		inputSchema: {
 			type: 'object',
 			properties: {

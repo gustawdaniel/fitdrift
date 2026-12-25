@@ -14,6 +14,7 @@
  */
 import { NUTRIENTS, type NutrientKey } from '../nutrients';
 import { addDays, db, localDate } from './db';
+import { PATTERN_DAYS, weekdayPatterns } from './patterns';
 
 export const DEFICIT_PCT = 80;
 export const EXCESS_PCT = 100;
@@ -156,7 +157,14 @@ export function microBalance(userId: number, days = 30): MicroBalance {
 	};
 }
 
-/** Wszystko, co serwuje `/api/insights` i narzędzie MCP `get_insights`. */
+/**
+ * Wszystko, co serwuje `/api/insights` i narzędzie MCP `get_insights`.
+ * Wzorce tygodnia (M5.4, patterns.ts) mają własne okno: co najmniej PATTERN_DAYS dni, dłuższe na życzenie.
+ */
 export function insights(userId: number, days = 30, limit = 10) {
-	return { top_products: topProducts(userId, days, limit), micro_balance: microBalance(userId, days) };
+	return {
+		top_products: topProducts(userId, days, limit),
+		micro_balance: microBalance(userId, days),
+		weekday_patterns: weekdayPatterns(userId, Math.max(days, PATTERN_DAYS))
+	};
 }
