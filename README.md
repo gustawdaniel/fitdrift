@@ -85,8 +85,9 @@ All settings come from environment variables (see [`.env.example`](.env.example)
 | Variable | Required | Description |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | yes | Google AI Studio API key |
-| `GEMINI_MODEL` | no | Model for meal recognition (default `gemini-3.8-flash`) |
-| `GEMINI_MICRO_MODEL` | no | Model for the detailed-nutrients pass (default `gemini-3.6-flash`) |
+| `GEMINI_MODEL` | no | Model for meal recognition (default `gemini-4-helium`; see [cost & quality benchmark](docs/benchmark-cost-quality.md)) |
+| `GEMINI_THINKING_LEVEL` | no | Thinking level for `GEMINI_MODEL` (`MINIMAL`, `LOW`, `MEDIUM`, or `DEFAULT`; default `MINIMAL`) |
+| `GEMINI_MICRO_MODEL` | no | Model for the detailed-nutrients pass (default `gemini-3.1-flash-lite`) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | yes | OAuth client for Google sign-in |
 | `OWNER_EMAIL` | no | Owner account: sees `/errors` and inherits data created before accounts existed |
 | `ALLOWED_EMAILS` | no | Comma-separated allowlist; empty means anyone with a Google account |

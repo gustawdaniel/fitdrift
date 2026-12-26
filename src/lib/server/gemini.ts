@@ -4,9 +4,12 @@ import { env } from './env';
 import { log } from './log';
 
 const GEMINI_API_KEY = env.GEMINI_API_KEY ?? '';
-const GEMINI_MODEL = env.GEMINI_MODEL ?? 'gemini-3.8-flash';
-/** Drugi przebieg (mikroskładniki) — 3.6-flash ma najlepszą medianę błędu i jest ~6× szybszy. */
-const GEMINI_MICRO_MODEL = env.GEMINI_MICRO_MODEL ?? 'gemini-3.6-flash';
+/** Pierwszy przebieg (rozpoznanie + makro): 4-helium (MINIMAL) — najlepszy kompromis jakość/koszt/czas (~3 s, docs/benchmark-cost-quality.md). */
+const GEMINI_MODEL = env.GEMINI_MODEL ?? 'gemini-4-helium';
+/** Poziom rozumowania dla GEMINI_MODEL (np. MINIMAL, LOW, MEDIUM; puste lub DEFAULT = domyślny modelu). */
+const GEMINI_THINKING_LEVEL = (env.GEMINI_THINKING_LEVEL ?? 'MINIMAL').trim();
+/** Drugi przebieg (14 mikroskładników z gramatur) — 3.1-flash-lite bez thinking (~0,7 s, ~30× tańszy od 3.6-flash). */
+const GEMINI_MICRO_MODEL = env.GEMINI_MICRO_MODEL ?? 'gemini-3.1-flash-lite';
 
 const RULES = `Zasady:
 - Rozbij posiłek na osobne składniki (np. ryż, kurczak, sos, surówka, pieczywo, napój) i dla każdego podaj gramaturę oraz kcal, białko, tłuszcz i węglowodany dla TEJ gramatury.
@@ -132,12 +135,16 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 				{ text: text ? `${PHOTO_PROMPT}\n\nDopisek użytkownika (ma pierwszeństwo przed tym, co widać): ${text}` : PHOTO_PROMPT }
 			]
 		: [{ text: `${TEXT_PROMPT}\n\nOpis: ${text}` }];
+	const generationConfig: Record<string, unknown> = {
+		responseMimeType: 'application/json',
+		responseSchema: SCHEMA
+	};
+	if (GEMINI_THINKING_LEVEL && GEMINI_THINKING_LEVEL.toUpperCase() !== 'DEFAULT') {
+		generationConfig.thinkingConfig = { thinkingLevel: GEMINI_THINKING_LEVEL };
+	}
 	const body = {
 		contents: [{ parts }],
-		generationConfig: {
-			responseMimeType: 'application/json',
-			responseSchema: SCHEMA
-		}
+		generationConfig
 	};
 
 	const mode = image ? 'photo' : 'text';
@@ -145,6 +152,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		source: 'gemini',
 		mode,
 		model: GEMINI_MODEL,
+		thinking_level: GEMINI_THINKING_LEVEL || undefined,
 		image_kb: image ? Math.round((image.data.length * 3) / 4 / 1024) : undefined,
 		mime: image?.mimeType,
 		text_len: text.length
@@ -199,7 +207,8 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		items: items.length,
 		confidence,
 		tokens_in: usage.promptTokenCount,
-		tokens_out: usage.candidatesTokenCount
+		tokens_out: usage.candidatesTokenCount,
+		tokens_thought: usage.thoughtsTokenCount ?? 0
 	});
 
 	return {
@@ -247,6 +256,7 @@ Posiłek: ${desc}`
 		],
 		generationConfig: { responseMimeType: 'application/json', responseSchema: MICRO_SCHEMA }
 	};
+	const start = performance.now();
 	const data = await postGemini(
 		body,
 		{ source: 'gemini', mode: 'micro', model: GEMINI_MICRO_MODEL, items: items.length },
@@ -262,6 +272,17 @@ Posiłek: ${desc}`
 	}
 	const nutrients = pickNutrients(parsed);
 	if (Object.keys(nutrients).length === 0) throw new Error('Gemini: puste mikroskładniki');
+	const usage = data?.usageMetadata ?? {};
+	log('info', 'gemini_micro_ok', {
+		source: 'gemini',
+		mode: 'micro',
+		model: GEMINI_MICRO_MODEL,
+		items: items.length,
+		ms: Math.round(performance.now() - start),
+		tokens_in: usage.promptTokenCount,
+		tokens_out: usage.candidatesTokenCount,
+		tokens_thought: usage.thoughtsTokenCount ?? 0
+	});
 	return nutrients;
 }
 
@@ -273,7 +294,7 @@ export async function withNutrients(food: FoodEstimate): Promise<FoodEstimate> {
 	} catch (err) {
 		log('warn', 'gemini_micro_failed', {
 			source: 'gemini',
-			model: GEMINI_MODEL,
+			model: GEMINI_MICRO_MODEL,
 			error: err instanceof Error ? err.message : String(err)
 		});
 		return food;
