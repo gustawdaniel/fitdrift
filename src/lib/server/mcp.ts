@@ -3,7 +3,6 @@
  * dodawać posiłki i czytać dane. Transport: Streamable HTTP w wariancie bezstanowym — każde
  * POST /mcp to jedno wywołanie JSON-RPC 2.0, odpowiedź jako application/json, bez SSE i sesji.
  */
-import type { User } from './auth';
 import {
 	dailySeries,
 	db,
@@ -26,6 +25,7 @@ import { insights } from './insights';
 import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import { log } from './log';
 import { searchProducts, toFood } from './off';
+import type { TokenUser } from './tokens';
 
 const PROTOCOL_VERSIONS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 const SERVER_INFO = { name: 'fitdrift', title: 'FitDrift', version: '1.0.0' };
@@ -33,6 +33,9 @@ const INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty t
 Dodając posiłek podaj nazwę i — jeśli je znasz — kalorie i makro dla całej zjedzonej porcji. Bez kalorii aplikacja
 oszacuje je sama z nazwy i ilości (AI). Jeśli użytkownik mówi, o której jadł, przekaż time. Przed odpowiedzią
 o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, limity węgli i tłuszczu), a o tym, co najbardziej dokłada kcal/cukru/sodu i jakich witamin brakuje i w które dni tygodnia je więcej — get_insights.`;
+const READ_ONLY_INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
+Ten token pozwala tylko na odczyt: nie da się dodawać, zmieniać ani usuwać wpisów. Przed odpowiedzią o postępach użyj
+get_day lub get_summary, a o składnikach i wzorcach tygodnia — get_insights.`;
 
 type Json = Record<string, unknown>;
 class ToolError extends Error {}
@@ -169,6 +172,8 @@ interface Tool {
 	description: string;
 	inputSchema: Json;
 	annotations?: Json;
+	/** Zużywa dzienny limit analiz AI — niedostępne dla tokenu tylko do odczytu. */
+	usesAi?: boolean;
 	run: (uid: number, a: Json) => Promise<unknown> | unknown;
 }
 
@@ -259,6 +264,7 @@ const TOOLS: Tool[] = [
 			required: ['description']
 		},
 		annotations: { readOnlyHint: true },
+		usesAi: true,
 		async run(uid, a) {
 			const e = await estimateWithQuota(uid, str(a, 'description', true, 1000)!);
 			return { name: e.name, quantity: e.quantity, unit: e.unit, kcal: e.calories, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, nutrients: e.nutrients, items: e.items, confidence: e.confidence, note: e.note };
@@ -397,6 +403,9 @@ const TOOLS: Tool[] = [
 	}
 ];
 
+/** Token 'read' dostaje wyłącznie narzędzia jawnie oznaczone jako odczyt; nowe narzędzie bez readOnlyHint jest dla niego zablokowane. */
+const allowed = (tool: Tool, user: TokenUser) => user.scope === 'full' || (tool.annotations?.readOnlyHint === true && !tool.usesAi);
+
 // ---- JSON-RPC ----
 
 interface RpcRequest {
@@ -409,7 +418,7 @@ const ok = (id: RpcRequest['id'], result: unknown) => ({ jsonrpc: '2.0', id, res
 const fail = (id: RpcRequest['id'], code: number, message: string) => ({ jsonrpc: '2.0', id: id ?? null, error: { code, message } });
 
 /** Obsługuje jedną wiadomość; dla notyfikacji (bez id) zwraca null. */
-export async function handleRpc(msg: unknown, user: User): Promise<object | null> {
+export async function handleRpc(msg: unknown, user: TokenUser): Promise<object | null> {
 	const req = msg as RpcRequest;
 	if (!req || req.jsonrpc !== '2.0' || typeof req.method !== 'string') return fail(null, -32600, 'Invalid Request');
 	const isNotification = req.id === undefined;
@@ -422,19 +431,23 @@ export async function handleRpc(msg: unknown, user: User): Promise<object | null
 				protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: SERVER_INFO,
-				instructions: INSTRUCTIONS
+				instructions: user.scope === 'full' ? INSTRUCTIONS : READ_ONLY_INSTRUCTIONS
 			});
 		}
 		case 'ping':
 			return ok(req.id, {});
 		case 'tools/list':
 			return ok(req.id, {
-				tools: TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }))
+				tools: TOOLS.filter((t) => allowed(t, user)).map(({ name, title, description, inputSchema, annotations }) => ({ name, title, description, inputSchema, annotations }))
 			});
 		case 'tools/call': {
 			const name = req.params?.name;
 			const tool = TOOLS.find((t) => t.name === name);
 			if (!tool) return fail(req.id, -32602, `Nieznane narzędzie: ${String(name)}`);
+			if (!allowed(tool, user)) {
+				log('warn', 'mcp_tool_forbidden', { source: 'mcp', tool: tool.name, user_id: user.id });
+				return ok(req.id, { content: [{ type: 'text', text: `Ten token jest tylko do odczytu — ${tool.name} wymaga tokenu z pełnym dostępem.` }], isError: true });
+			}
 			const args = (req.params?.arguments ?? {}) as Json;
 			const start = performance.now();
 			try {

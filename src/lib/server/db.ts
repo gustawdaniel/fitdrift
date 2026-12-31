@@ -34,8 +34,12 @@ export function db(): DatabaseSync {
 			token_hash TEXT NOT NULL UNIQUE,
 			prefix TEXT NOT NULL,
 			created_at TEXT NOT NULL,
-			last_used_at TEXT
+			last_used_at TEXT,
+			scope TEXT NOT NULL DEFAULT 'full'
 		)`);
+		// zakres tokenu: 'full' albo 'read'; tokeny sprzed tej kolumny zachowują pełny dostęp
+		const tokenCols = _db.prepare('PRAGMA table_info(api_tokens)').all() as { name: string }[];
+		if (!tokenCols.some((c) => c.name === 'scope')) _db.exec("ALTER TABLE api_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'full'");
 		// dzienny licznik analiz AI na konto (aiQuota.ts)
 		_db.exec(`CREATE TABLE IF NOT EXISTS ai_usage (
 			user_id INTEGER NOT NULL, date TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
