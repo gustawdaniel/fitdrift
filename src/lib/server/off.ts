@@ -39,7 +39,8 @@ function toBrands(brands: unknown): string | null {
 export async function fetchProductByBarcode(barcode: string): Promise<OffProduct | null> {
 	const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(barcode)}.json?fields=code,product_name,brands,quantity,serving_size,nutriments`;
 	const res = await fetch(url, {
-		headers: { 'User-Agent': 'FitDrift/0.1 (personal nutrition tracker)' }
+		headers: { 'User-Agent': 'FitDrift/0.1 (personal nutrition tracker)' },
+		signal: AbortSignal.timeout(10_000)
 	});
 	if (res.status === 404) return null;
 	if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);
@@ -54,7 +55,8 @@ export async function fetchProductByBarcode(barcode: string): Promise<OffProduct
 export async function searchProducts(query: string, limit = 12): Promise<OffProduct[]> {
 	const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${limit}`;
 	const res = await fetch(url, {
-		headers: { 'User-Agent': 'FitDrift/0.1 (personal nutrition tracker)' }
+		headers: { 'User-Agent': 'FitDrift/0.1 (personal nutrition tracker)' },
+		signal: AbortSignal.timeout(10_000)
 	});
 	if (!res.ok) throw new Error(`Open Food Facts HTTP ${res.status}`);
 

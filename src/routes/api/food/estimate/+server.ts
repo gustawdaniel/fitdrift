@@ -2,22 +2,22 @@ import { json } from '@sveltejs/kit';
 import { estimateFood, withNutrients, NoFoodError, type FoodImage } from '../../../../lib/server/gemini';
 import { uploadPhoto } from '../../../../lib/server/s3';
 import { log } from '../../../../lib/server/log';
-import { enqueueMeal, localDate } from '../../../../lib/server/db';
+import { countActivePendingMeals, enqueueMeal, localDate } from '../../../../lib/server/db';
 import { QuotaError, refundAiQuota, takeAiQuota } from '../../../../lib/server/aiQuota';
 
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
-
-/** Rozpoznaje format po sygnaturze base64 — telefony podają różne (lub puste) typy MIME. */
+/** Rozpoznaje format wyłącznie po sygnaturze binarnej (magic bytes) — nie ufa deklaracji MIME klienta. */
 function sniffMime(b64: string): string | null {
 	if (b64.startsWith('/9j/')) return 'image/jpeg';
 	if (b64.startsWith('iVBORw0KGgo')) return 'image/png';
-	if (b64.startsWith('UklGR')) return 'image/webp';
-	// HEIC/HEIF: bajty 4-11 = "ftypheic" / "ftypmif1" itd.
 	const head = Buffer.from(b64.slice(0, 32), 'base64').toString('latin1');
-	if (head.slice(4, 8) === 'ftyp' && /^(heic|heix|hevc|mif1|msf1)/.test(head.slice(8, 12))) return 'image/heic';
+	if (head.slice(0, 4) === 'RIFF' && head.slice(8, 12) === 'WEBP') return 'image/webp';
+	// HEIC/HEIF: bajty 4-11 = "ftypheic" / "ftypmif1" itd.
+	if (head.slice(4, 8) === 'ftyp' && /^(heic|heix|hevc|hevx|mif1|msf1)/.test(head.slice(8, 12))) return 'image/heic';
 	return null;
 }
 const MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
+const MAX_TEXT_LEN = 1000;
+const MAX_ACTIVE_PENDING = 5;
 
 export async function POST({ request, locals }) {
 	let text: unknown;
@@ -33,12 +33,12 @@ export async function POST({ request, locals }) {
 	let img: FoodImage | undefined;
 	if (image != null) {
 		const i = image as Partial<FoodImage>;
-		const mime = typeof i.data === 'string' ? (sniffMime(i.data) ?? i.mimeType) : undefined;
-		if (typeof i.data !== 'string' || typeof mime !== 'string' || !IMAGE_TYPES.includes(mime)) {
+		const mime = typeof i.data === 'string' ? sniffMime(i.data) : null;
+		if (typeof i.data !== 'string' || !mime) {
 			log('warn', 'estimate_bad_image', {
 				source: 'estimate',
 				status: 400,
-				mime: typeof i.mimeType === 'string' ? i.mimeType : typeof i.mimeType,
+				mime: typeof i.mimeType === 'string' ? i.mimeType.slice(0, 40) : typeof i.mimeType,
 				data_type: typeof i.data,
 				data_head: typeof i.data === 'string' ? i.data.slice(0, 16) : undefined
 			});
@@ -52,6 +52,9 @@ export async function POST({ request, locals }) {
 	}
 
 	const t = typeof text === 'string' ? text.trim() : '';
+	if (t.length > MAX_TEXT_LEN) {
+		return json({ error: `Opis posiłku może mieć maksymalnie ${MAX_TEXT_LEN} znaków.` }, { status: 400 });
+	}
 	if (!img && t.length < 3) {
 		log('warn', 'estimate_no_input', { source: 'estimate', status: 400, text_len: t.length, has_image: image != null });
 		return json({ error: 'Podaj opis posiłku (min. 3 znaki) lub zdjęcie.' }, { status: 400 });
@@ -59,6 +62,9 @@ export async function POST({ request, locals }) {
 
 	if (!locals.user) return json({ error: 'Zaloguj się.' }, { status: 401 });
 	const uid = locals.user.id;
+	if (autoAccept === true && countActivePendingMeals(uid) >= MAX_ACTIVE_PENDING) {
+		return json({ error: 'Masz już kilka posiłków w kolejce — poczekaj chwilę aż się przeliczą.' }, { status: 429 });
+	}
 	try {
 		takeAiQuota(uid);
 	} catch (err) {
@@ -80,7 +86,7 @@ export async function POST({ request, locals }) {
 		let photoKey: string | null = null;
 		if (img) {
 			try {
-				photoKey = uploadPhoto(Buffer.from(img.data, 'base64'), img.mimeType);
+				photoKey = await uploadPhoto(Buffer.from(img.data, 'base64'), img.mimeType, uid);
 			} catch (err) {
 				log('warn', 's3_upload_failed', {
 					source: 'estimate',

@@ -2,6 +2,7 @@ import { json, redirect } from '@sveltejs/kit';
 import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { sessionUser } from './lib/server/auth';
 import { getSettings } from './lib/server/db';
+import { env } from './lib/server/env';
 import { log } from './lib/server/log';
 import { startMealQueue } from './lib/server/mealQueue';
 
@@ -10,8 +11,33 @@ startMealQueue();
 
 /** Strony i API dostępne bez logowania. */
 // /mcp ma własną autoryzację (token Bearer z Ustawień)
-const PUBLIC = ['/login', '/auth/', '/privacy', '/terms', '/api/log', '/mcp'];
+const PUBLIC = ['/login', '/auth/', '/privacy', '/terms', '/mcp'];
 const isPublic = (path: string) => PUBLIC.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
+
+const CSP = [
+	"default-src 'self'",
+	"script-src 'self' 'unsafe-inline'",
+	"style-src 'self' 'unsafe-inline'",
+	"img-src 'self' data: blob: https://*.googleusercontent.com",
+	"media-src 'self' blob:",
+	"connect-src 'self'",
+	"font-src 'self' data:",
+	"object-src 'none'",
+	"base-uri 'self'",
+	"form-action 'self'",
+	"frame-ancestors 'none'"
+].join('; ');
+
+function applySecurityHeaders(response: Response, https: boolean): void {
+	response.headers.set('X-Content-Type-Options', 'nosniff');
+	response.headers.set('X-Frame-Options', 'DENY');
+	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+	response.headers.set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=()');
+	response.headers.set('Content-Security-Policy', CSP);
+	if (https) {
+		response.headers.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+	}
+}
 
 /**
  * Sesja → event.locals.user; bez sesji strony przekierowują na /login, API zwraca 401.
@@ -21,14 +47,20 @@ export const handle: Handle = async ({ event, resolve }) => {
 	const start = performance.now();
 	event.locals.user = sessionUser(event.cookies);
 	const path = event.url.pathname;
+	const https = Boolean(env.ORIGIN?.startsWith('https://') || event.url.protocol === 'https:');
 	if (!event.locals.user && !isPublic(path)) {
-		if (path.startsWith('/api/')) return json({ error: 'Zaloguj się.' }, { status: 401 });
+		if (path.startsWith('/api/')) {
+			const res = json({ error: 'Zaloguj się.' }, { status: 401 });
+			applySecurityHeaders(res, https);
+			return res;
+		}
 		const back = path + event.url.search;
 		redirect(303, back === '/' ? '/login' : `/login?next=${encodeURIComponent(back)}`);
 	}
 	// motyw w <html data-theme> już przy renderze serwerowym — bez mignięcia domyślnych kolorów
 	const theme = event.locals.user ? getSettings(event.locals.user.id).theme : 'default';
 	const response = await resolve(event, { transformPageChunk: ({ html }) => html.replace('%fd.theme%', theme) });
+	applySecurityHeaders(response, https);
 	if ((path.startsWith('/api/') && path !== '/api/log') || path === '/mcp') {
 		const ms = Math.round(performance.now() - start);
 		const status = response.status;
@@ -51,5 +83,5 @@ export const handleError: HandleServerError = ({ kind, error, event }) => {
 		status,
 		error
 	});
-	return { message: status >= 500 ? 'Błąd serwera — szczegóły w /errors' : 'Nie znaleziono' };
+	return { message: status >= 500 ? 'Błąd serwera — spróbuj ponownie za chwilę.' : 'Nie znaleziono' };
 };

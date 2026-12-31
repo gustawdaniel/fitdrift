@@ -27,7 +27,7 @@ async function processOne(): Promise<boolean> {
 		let photoKey: string | null = null;
 		if (image) {
 			try {
-				photoKey = uploadPhoto(Buffer.from(image.data, 'base64'), image.mimeType);
+				photoKey = await uploadPhoto(Buffer.from(image.data, 'base64'), image.mimeType, job.user_id);
 			} catch (err) {
 				log('warn', 's3_upload_failed', { source: 'queue', pending_id: job.id, error: err instanceof Error ? err.message : String(err) });
 			}

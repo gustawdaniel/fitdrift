@@ -14,6 +14,9 @@ export async function POST({ request }) {
 	if (query.length < 2) {
 		return json({ error: 'Wpisz min. 2 znaki.' }, { status: 400 });
 	}
+	if (query.length > 200) {
+		return json({ error: 'Zapytanie może mieć maksymalnie 200 znaków.' }, { status: 400 });
+	}
 
 	// Oba źródła niezależnie: awaria jednego nie gasi wyników drugiego.
 	const [basicRes, offRes] = await Promise.allSettled([

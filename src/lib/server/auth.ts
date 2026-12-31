@@ -105,13 +105,18 @@ function config() {
 	return { id, secret };
 }
 
+/** Tylko bezpieczna lokalna ścieżka bez `//`, `/\` ani znaków sterujących. */
+function safeReturnTo(v: unknown): string {
+	return typeof v === 'string' && /^\/(?!\/|\\)/.test(v) && !/[\r\n\0]/.test(v) ? v : '/';
+}
+
 /** Adres ekranu zgody Google; state i code_verifier w krótkim ciasteczku. */
 export function googleAuthUrl(cookies: Cookies, origin: string, returnTo: string): string {
 	const { id } = config();
 	const state = token();
 	const verifier = token();
 	const challenge = createHash('sha256').update(verifier).digest('base64url');
-	cookies.set(STATE_COOKIE, JSON.stringify({ state, verifier, returnTo }), {
+	cookies.set(STATE_COOKIE, JSON.stringify({ state, verifier, returnTo: safeReturnTo(returnTo) }), {
 		path: '/auth',
 		httpOnly: true,
 		sameSite: 'lax',
@@ -212,6 +217,5 @@ export async function finishGoogleLogin(
 		notifyNewUser(user, n);
 	}
 
-	const returnTo = saved.returnTo?.startsWith('/') && !saved.returnTo.startsWith('//') ? saved.returnTo : '/';
-	return { user, returnTo };
+	return { user, returnTo: safeReturnTo(saved.returnTo) };
 }

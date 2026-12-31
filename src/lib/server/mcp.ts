@@ -62,14 +62,16 @@ function num(a: Json, key: string, opts: { min?: number; max?: number; required?
 	}
 	return v;
 }
-function str(a: Json, key: string, required = false): string | null {
+function str(a: Json, key: string, required = false, max = 500): string | null {
 	const v = a[key];
 	if (v == null || v === '') {
 		if (required) throw new ToolError(`Brak pola ${key}.`);
 		return null;
 	}
 	if (typeof v !== 'string') throw new ToolError(`${key}: oczekiwano tekstu.`);
-	return v.trim();
+	const trimmed = v.trim();
+	if (trimmed.length > max) throw new ToolError(`${key}: maksymalnie ${max} znaków.`);
+	return trimmed;
 }
 function date(a: Json, key = 'date'): string {
 	const v = str(a, key);
@@ -200,9 +202,9 @@ const TOOLS: Tool[] = [
 			required: ['name']
 		},
 		async run(uid, a) {
-			const name = str(a, 'name', true)!;
+			const name = str(a, 'name', true, 300)!;
 			let quantity = num(a, 'quantity', { min: 0.01, max: 10000 });
-			let unit = str(a, 'unit') ?? 'g';
+			let unit = str(a, 'unit', false, 40) ?? 'g';
 			const d = date(a);
 			const t = time(a);
 			let calories = num(a, 'calories', { min: 0, max: 10000 });
@@ -258,7 +260,7 @@ const TOOLS: Tool[] = [
 		},
 		annotations: { readOnlyHint: true },
 		async run(uid, a) {
-			const e = await estimateWithQuota(uid, str(a, 'description', true)!);
+			const e = await estimateWithQuota(uid, str(a, 'description', true, 1000)!);
 			return { name: e.name, quantity: e.quantity, unit: e.unit, kcal: e.calories, protein_g: e.protein_g, carbs_g: e.carbs_g, fat_g: e.fat_g, nutrients: e.nutrients, items: e.items, confidence: e.confidence, note: e.note };
 		}
 	},
@@ -269,7 +271,7 @@ const TOOLS: Tool[] = [
 		inputSchema: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] },
 		annotations: { readOnlyHint: true },
 		async run(_uid, a) {
-			const q = str(a, 'query', true)!;
+			const q = str(a, 'query', true, 200)!;
 			if (q.length < 2) throw new ToolError('query: min. 2 znaki.');
 			const basic = searchBasicFoods(q, 6).map(basicFoodToResult);
 			const off = await searchProducts(q, 6).then((r) => r.map((p) => toFood(p)), () => []);

@@ -78,7 +78,7 @@ interface GeminiResponse {
 
 /** generateContent z timeoutem i jednym retry na błąd przejściowy (429/5xx/timeout). */
 async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
-	const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`;
+	const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 	for (let attempt = 1; ; attempt++) {
 		const start = performance.now();
 		let res: Response | null = null;
@@ -86,7 +86,7 @@ async function postGemini(body: unknown, ctx: Record<string, unknown>, model = G
 		try {
 			res = await fetch(url, {
 				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
+				headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_API_KEY },
 				body: JSON.stringify(body),
 				signal: AbortSignal.timeout(TIMEOUT_MS)
 			});
@@ -115,7 +115,7 @@ async function postGemini(body: unknown, ctx: Record<string, unknown>, model = G
 				await sleep(2500);
 				continue;
 			}
-			throw new Error(`Gemini HTTP ${res.status}: ${detail.slice(0, 300)}`);
+			throw new Error(`Usługa AI zwróciła błąd (HTTP ${res.status}) — spróbuj ponownie za chwilę.`);
 		}
 
 		log('info', 'gemini_call_ok', { ...ctx, ms, attempt });

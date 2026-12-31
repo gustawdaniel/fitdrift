@@ -18,7 +18,14 @@ export async function POST({ request }) {
 		return json({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, { status: 400 });
 	}
 	if (Array.isArray(body)) {
-		const out = (await Promise.all(body.map((m) => handleRpc(m, user)))).filter(Boolean);
+		if (body.length > 20) {
+			return json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Maksymalnie 20 żądań w jednym batchu.' } }, { status: 400 });
+		}
+		const out: object[] = [];
+		for (const m of body) {
+			const res = await handleRpc(m, user);
+			if (res) out.push(res);
+		}
 		return out.length ? json(out) : new Response(null, { status: 202 });
 	}
 	const res = await handleRpc(body, user);

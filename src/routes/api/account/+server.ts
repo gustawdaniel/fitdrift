@@ -5,12 +5,12 @@ import { deletePhotos } from '../../../lib/server/s3';
 import { log } from '../../../lib/server/log';
 
 /** Usunięcie konta ze wszystkimi danymi (wpisy, zdjęcia na S3, waga, ustawienia, sesje, tokeny). */
-export function DELETE({ locals, cookies }) {
+export async function DELETE({ locals, cookies }) {
 	const id = locals.user!.id;
 	// najpierw zdjęcia z S3 (po usunięciu wpisów nie byłoby skąd wziąć kluczy)
 	const photos = userPhotoKeys(id);
 	try {
-		deletePhotos(photos);
+		await deletePhotos(photos);
 	} catch (err) {
 		log('error', 'account_photos_delete_failed', { source: 'auth', user_id: id, photos: photos.length, error: err });
 	}

@@ -41,6 +41,12 @@ export function db(): DatabaseSync {
 			user_id INTEGER NOT NULL, date TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
 			PRIMARY KEY (user_id, date)
 		)`);
+		// efemeryczny dzienny licznik po hashu google_sub (bez PII, czyszczony po północy) —
+		// blokuje resetowanie limitu przez usunięcie i ponowne założenie konta
+		_db.exec(`CREATE TABLE IF NOT EXISTS ai_subject_usage (
+			subject_hash TEXT NOT NULL, date TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (subject_hash, date)
+		)`);
 		// posiłki przyjmowane „w tle” (auto-akcept ze zdjęcia): kolejka + stan przetwarzania
 		_db.exec(`CREATE TABLE IF NOT EXISTS pending_meals (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,6 +95,14 @@ export function enqueueMeal(
 		)
 		.run(userId, e.date, e.text, e.image?.data ?? null, e.image?.mimeType ?? null, now, now);
 	return Number(info.lastInsertRowid);
+}
+
+/** Liczba aktywnych (oczekujących lub przetwarzanych) pozycji w kolejce użytkownika. */
+export function countActivePendingMeals(userId: number): number {
+	const row = db()
+		.prepare(`SELECT COUNT(*) AS n FROM pending_meals WHERE user_id = ? AND status IN ('queued', 'processing')`)
+		.get(userId) as { n: number };
+	return Number(row.n);
 }
 
 /** Ostatnie pozycje kolejki (bez base64 — zdjęcie może mieć megabajt). */

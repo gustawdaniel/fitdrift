@@ -11,7 +11,9 @@
 
 	let { children, data }: LayoutProps = $props();
 
-	onMount(installGlobalErrorReporting);
+	onMount(() => {
+		if (data.user) installGlobalErrorReporting();
+	});
 
 	const TABS = [
 		{ href: '/', label: 'Dziennik', icon: NotebookPen },

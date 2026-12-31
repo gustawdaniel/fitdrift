@@ -6,6 +6,12 @@ services:
     image: ghcr.io/gustawdaniel/fitdrift:latest
     container_name: fitdrift
     restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    pids_limit: 128
     ports:
       - "127.0.0.1:3000:3000"
     env_file: .env
