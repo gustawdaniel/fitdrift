@@ -19,7 +19,7 @@ Decisions a maintainer needs to know.
   Today and Diary have separate components, and the default theme is unchanged. Panels are one
   static `border-image` plus gradients: no `backdrop-filter`, nothing animated. The fuel
   dial is one WebGL shader with no library: it starts at the bottom, a green needle marks the daily target,
-  and the full circle is the target plus 30%. Above that it stays full and reads "2990+", on purpose: the
+  and the full circle is the target plus 20%. Above that it stays full and reads "2760+", on purpose: the
   diary keeps the exact numbers, the dial is not there to alarm anyone. The coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
 - **Today (Rhoe theme)** always shows today; other days open in the diary, and `/?d=` redirects there.

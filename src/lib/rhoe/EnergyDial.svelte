@@ -5,8 +5,8 @@
 	import { useUi } from './msgs';
 
 	/**
-	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to cel i 30% zapasu, a zielona wskazówka „cel” pokazuje dzienny cel.
-	 * Powyżej skali zegar stoi na końcu, a w środku jest „2990+”: dokładną liczbę zna dziennik, zegar nie ma straszyć.
+	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to cel i 20% zapasu, a zielona wskazówka „cel” pokazuje dzienny cel.
+	 * Powyżej skali zegar stoi na końcu, a w środku jest „2760+”: dokładną liczbę zna dziennik, zegar nie ma straszyć.
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
@@ -15,7 +15,7 @@
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
 
-	const scale = $derived(target > 0 ? Math.round((target * 1.3) / 10) * 10 : 3000);
+	const scale = $derived(target > 0 ? Math.round((target * 1.2) / 10) * 10 : 3000);
 	const full = $derived(target > 0 && kcal >= scale);
 	const shown = $derived(full ? `${ui().num(scale)}+` : ui().num(kcal));
 	const spread = $derived(full ? 0 : error);

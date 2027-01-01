@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { db, getSettings, isDate, localDate, weightSeries } from '../../../lib/server/db';
+import { db, getSettings, isDate, localDate } from '../../../lib/server/db';
 import { usualCourse } from '../../../lib/dayCourse';
 import { NUTRIENT_KEYS } from '../../../lib/nutrients';
 import type { FoodLog } from '../../../lib/types';
@@ -21,5 +21,5 @@ export function load({ params, locals }) {
 	const before = db()
 		.prepare('SELECT date, eaten_time, calories FROM food_logs WHERE user_id = ? AND deleted = 0 AND date >= ? AND date < ?')
 		.all(uid, shiftDate(date, -BACK), date) as { date: string; eaten_time: string | null; calories: number | null }[];
-	return { today, date, entries, weight: weightSeries(uid).find((w) => w.date === date)?.weight ?? null, settings, usual: usualCourse(before) };
+	return { today, date, entries, settings, usual: usualCourse(before) };
 }

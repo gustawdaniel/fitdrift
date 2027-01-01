@@ -60,14 +60,14 @@
 	clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 	background:
 		var(--grain),
-		linear-gradient(115deg, rgb(255 20 40 / calc(0.16 * var(--wash))), rgb(255 20 40 / calc(0.08 * var(--wash))) 22%, transparent 42%),
+		linear-gradient(115deg, rgb(255 20 40 / calc(0.14 * var(--wash))), rgb(255 20 40 / calc(0.08 * var(--wash))) 45%, rgb(255 20 40 / calc(0.05 * var(--wash)))),
 		linear-gradient(115deg, transparent 58%, #ffffff04 58% 64%, transparent 64% 67%, #ffffff03 67% 69%, transparent 69%),
 		#000000fa;
 }
 :root[data-theme='rhoe'] :is(.rh-btn, .rh-field, .card button, .stats div) { border-radius: 0; }
 /* niski pasek (dzień, komunikat) jest za mały na rysunek z poświatą, dostaje samą dolną krawędź */
 :root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 9px 22px -14px #ff1428a6; }
-:root[data-theme='rhoe'] .rh-pane.strip::before { inset: 0; clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--grain), linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%), #000000fa; }
+:root[data-theme='rhoe'] .rh-pane.strip::before { inset: 0; clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--grain), linear-gradient(115deg, #ff14282e, #ff142817 45%, #ff14280f), #000000fa; }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
 :root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b01226; border-color: transparent; color: #fff6f4; }

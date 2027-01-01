@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Camera from '@lucide/svelte/icons/camera';
+	import Scale from '@lucide/svelte/icons/scale';
 	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import Logo from '../components/LogoIcon.svelte';
 	import type { FoodLog } from '../types';
@@ -9,6 +10,7 @@
 	import LogSheet from './LogSheet.svelte';
 	import { clock, useUi } from './msgs';
 	import VoiceButton from './VoiceButton.svelte';
+	import WeightSheet from './WeightSheet.svelte';
 	import type { Media } from './capture';
 	import PendingList from './PendingList.svelte';
 	import { queue } from './queue.svelte';
@@ -16,11 +18,14 @@
 	interface Data {
 		today: string;
 		entries: FoodLog[];
+		dayWeight: number | null;
+		lastWeight: { date: string; weight: number | null } | null;
 		settings: { budget_kcal: number; protein_min_g: number | null; carbs_max_g: number | null; fat_max_g: number | null };
 	}
 	let { data }: { data: Data } = $props();
 	const ui = useUi();
 	let logging = $state<'list' | 'scan' | null>(null);
+	let weighing = $state(false);
 	let text = $state('');
 	let recording = $state(false);
 	const typed = $derived(text.trim());
@@ -77,6 +82,7 @@
 				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = 'list')}>{ui().t.more}</button>{/if}
 				<button type="button" class="rh-btn square" onclick={() => (logging = 'scan')} aria-label={ui().t.barcode} title={ui().t.barcode}><ScanBarcode size={24} strokeWidth={1.6} /></button>
 				<button type="button" class="rh-btn square" onclick={() => camera.click()} aria-label={ui().t.camera} title={ui().t.camera}><Camera size={24} strokeWidth={1.6} /></button>
+				<button type="button" class="rh-btn square" onclick={() => (weighing = true)} aria-label={ui().t.addWeight} title={ui().t.addWeight}><Scale size={24} strokeWidth={1.6} /></button>
 			</div>
 		</form>
 		<PendingList />
@@ -86,6 +92,7 @@
 </main>
 
 {#if logging}<LogSheet day={data.today} today={data.today} scan={logging === 'scan'} onClose={() => (logging = null)} onCamera={() => camera.click()} />{/if}
+{#if weighing}<WeightSheet today={data.today} current={data.dayWeight} last={data.lastWeight} onClose={() => (weighing = false)} />{/if}
 
 <style>
 	.brand { justify-content: center; }
@@ -104,8 +111,8 @@
 	form { margin: 0; }
 	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
-	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą; skaner obok aparatu */
-	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
+	/* pole na całą szerokość i mikrofon, pod nimi lista i trzy ikonki; mikrofon stoi równo z ostatnią */
+	.ways { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 60px); grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
 	/* neon: sama linia ze ściętym rogiem, w środku przezroczysto; poświata jest na przycisku, bo clip-path by ją uciął */
@@ -118,18 +125,19 @@
 	.ways > .big:not(.main):active { color: #ffc2c8; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
-	.ways > :is(textarea, .listening) { grid-column: span 2; }
+	.ways > :is(textarea, .listening) { grid-column: span 3; }
 	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
 	.big { padding: 0 0.6rem; font-size: 1rem; line-height: 1.2; }
+	@media (max-width: 420px) { .big { padding: 0 0.2rem; font-size: 0.88rem; letter-spacing: 0.02em !important; } }
 	.none { padding: 0.9rem 0 0.5rem; }
 	/* niższe telefony: cały panel ma się zmieścić nad zakładkami */
 	@media (max-height: 760px) {
 		.dial { min-height: 242px; margin: 1.1rem 0; }
 		.panel { padding: 1.1rem; }
 		.macros { margin-bottom: 1.25rem; }
-		.ways { grid-template-columns: minmax(0, 1fr) 56px 56px; grid-auto-rows: 56px; gap: 0.65rem; }
+		.ways { grid-template-columns: minmax(0, 1fr) repeat(3, 56px); grid-auto-rows: 56px; gap: 0.65rem; }
 		.ways textarea::placeholder { line-height: 2.5rem; }
 	}
 	@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
