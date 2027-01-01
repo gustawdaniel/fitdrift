@@ -117,6 +117,6 @@
 /* belka na samej górze: dzień na Dziś, tydzień w Dzienniku */
 .rh-bar { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-width: 0; }
 .rh-bar .rh-btn { min-height: 48px; text-decoration: none; }
-.rh-bar .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
+.rh-bar .rh-btn:not(.square), :root[data-theme='rhoe'] .rh-bar h1 { flex: 1; color: var(--text-1); font-size: 1.1rem; font-weight: 700; }
 .rh-bar .rh-btn:disabled:not(.square) { opacity: 1; }
 .rh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

@@ -142,7 +142,7 @@
 
 <style>
 	main { position: relative; margin: -1rem 0 0; }
-	h1 { flex: 1; margin: 0; font-size: 1.1rem; font-weight: 300; text-align: center; }
+	h1 { margin: 0; text-align: center; }
 	h1::first-letter { text-transform: uppercase; }
 	.dial { height: 212px; margin: 1.1rem 0; }
 	.panel { padding: 1.1rem 1rem 0.6rem; }

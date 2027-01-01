@@ -1,5 +1,5 @@
 /**
- * Drganie wskazówki: -1..1 to cały zakres niepewności, 0 to zapisana wartość.
+ * Drganie wskazówki: -1..1 to zakres drgania, 0 to zapisana wartość.
  * Cel błądzi losowymi krokami, częściej w górę, i odbija się od końca zakresu jak obrotomierz na odcięciu.
  * Wskazówka goni go na słabo tłumionej sprężynie, więc lekko przestrzeliwuje.
  */
@@ -26,7 +26,7 @@ export function createNeedle(random: () => number = Math.random) {
 			}
 			v += (SPRING * SPRING * (aim - x) - 2 * DAMPING * SPRING * v) * h;
 			x += v * h;
-			// zakres jest twardy: wskazówka nigdy nie pokazuje więcej, niż wynika z niepewności
+			// zakres jest twardy: wskazówka nigdy z niego nie wychodzi
 			if (Math.abs(x) > 1) {
 				x = Math.sign(x);
 				v *= -0.3;

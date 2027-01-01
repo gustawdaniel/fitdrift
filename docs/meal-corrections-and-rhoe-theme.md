@@ -21,8 +21,8 @@ Decisions a maintainer needs to know.
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
-- **Needle.** On Today and in the day view the needle and the coloured parts tremble within the typical error of the day's
-  energy, in the weekly diary they stand still. The number never moves.
+- **Needle.** On Today and in the day view the needle and the coloured parts tremble within a third of the typical error
+  of the day's energy, whose full range is the thin red arc; in the weekly diary they stand still. The number never moves.
   Each ingredient keeps its error in `error` (0.25 = ±25%), set when it is estimated; older rows get it from their source.
   Errors add up within a meal and partly cancel between meals (`src/lib/uncertainty.ts`). Motion is in
   `src/lib/rhoe/needle.ts`: random steps, more often up, bouncing off the end of the range. It is off with reduced motion.

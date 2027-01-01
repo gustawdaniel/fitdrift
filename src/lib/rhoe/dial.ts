@@ -9,7 +9,7 @@ import { createNeedle } from './needle';
 /** Ułamki koła: ile zajmuje białko, węgle, tłuszcz i energia bez znanych makro. Razem 0..1. */
 export type Slices = [number, number, number, number];
 export interface Dial {
-	/** `error` = pół zakresu niepewności, też jako ułamek koła */
+	/** `error` = o ile wskazówka może się wychylić, też jako ułamek koła */
 	set: (s: Slices, error: number) => void;
 	absorb: () => void;
 	resize: () => void;
