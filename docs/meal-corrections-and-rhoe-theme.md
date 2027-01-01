@@ -16,8 +16,9 @@ Decisions a maintainer needs to know.
   the app is open; browsers such as Firefox have no Background Sync.
 - **Voice** is recorded in the browser and sent as 16 kHz WAV, because Web Speech isn't available in Firefox.
 - **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
-  Only Today and Diary have separate components, and the default theme is unchanged. The energy sphere
-  (three.js) loads after the page, pauses when idle, and falls back to CSS without WebGL.
+  Only Today and Diary have separate components, and the default theme is unchanged. The fuel
+  dial is one WebGL shader with no library: the full circle is the daily target, the coloured parts are
+  energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
 - **New tables/columns** (created at start): `meal_revisions`, `idempotency_keys`, `food_preferences`,
   `pending_meals.eaten_time/client_key/next_at`, `food_logs.logged_at`. All are removed with the account.
 - Fonts: Oxanium and Smooch Sans, SIL OFL 1.1, licences next to the files.

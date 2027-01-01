@@ -2,38 +2,41 @@
    Dziś, Dziennik i Przepisy mają w tym motywie własne widoki z src/lib/rhoe. */
 @font-face { font-family: Oxanium; src: url(./fonts/Oxanium-Light.ttf); font-weight: 300; font-display: swap; }
 @font-face { font-family: Oxanium; src: url(./fonts/Oxanium-Medium.ttf); font-weight: 500; font-display: swap; }
+/* tylko cyfry, do zjedzonych kalorii na tarczy */
+@font-face { font-family: 'Oxanium Digits'; src: url(./fonts/Oxanium-Bold-digits.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Smooch Sans'; src: url(./fonts/SmoochSans.woff2) format('woff2'); font-weight: 380 500; size-adjust: 116%; font-display: swap; }
 
 :root[data-theme='rhoe'] {
-	--bg: #05090c;
-	--surface: #0c1418;
-	--surface-2: #16212699;
-	--border: #d9f0e81f;
-	--border-strong: #d9f0e833;
-	--grid: #d9f0e814;
-	--track: #d9f0e81c;
-	--text-1: #effaf6;
-	--text-2: #c3d4cf;
-	--text-3: #94aaa4;
-	--neutral: #36d6a0;
-	--kcal: #4fe3b0;
+	--bg: #050b0b;
+	--surface: #0c1716;
+	--surface-2: #16252299;
+	--border: #f1ebe81f;
+	--border-strong: #f1ebe833;
+	--grid: #f1ebe814;
+	--track: #f1ebe81c;
+	--text-1: #f8f5f3;
+	--text-2: #d2ccc9;
+	--text-3: #a59e9b;
+	/* akcent: czerwień wskazówki prędkościomierza; zielony zostaje tylko znakiem „cel spełniony” na wykresach */
+	--neutral: #ff4a3d;
+	--kcal: #ff5a4d;
 	--good: #4fe3b0;
 	--protein: #4fd8f2;
 	--carbs: #f6b24e;
 	--fat: #ab8cff;
 
 	/* szkło: przydymione, z cienkim światłem na górnej krawędzi */
-	--lit-1: #36d6a0;
-	--lit-2: #f6b24e;
-	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #14211fa6, #070d11c4 58%, #17191ca6);
+	--lit-1: #ff3b2f;
+	--lit-2: #ff9a80;
+	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #12231fa6, #070f0ec4 58%, #141d1ba6);
 	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
 		radial-gradient(70% 120px at 28% 0, color-mix(in srgb, var(--lit-1) 9%, transparent), transparent) top/100% 120px no-repeat,
 		radial-gradient(60% 90px at 70% 0, color-mix(in srgb, var(--lit-2) 7%, transparent), transparent) top/100% 90px no-repeat;
-	--pane-edge: #d9f0e82b;
+	--pane-edge: #f1ebe82b;
 	--pane-blur: blur(18px) saturate(1.1);
 	--pane-shadow: 0 16px 44px #00000052;
-	--face: #d9f0e814;
-	--face-on: #d9f0e82b;
+	--face: #f1ebe814;
+	--face-on: #f1ebe82b;
 	--sentence: 'Smooch Sans', system-ui, sans-serif;
 	--tabbar-h: 3.5rem;
 }
@@ -42,11 +45,11 @@
 :root[data-theme='rhoe'] body::before {
 	content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
 	background:
-		radial-gradient(60% 34% at 50% 31%, #0f4a3a66, transparent 75%),
-		radial-gradient(70% 30% at 88% 8%, #17455c3d, transparent 70%),
-		radial-gradient(65% 32% at 6% 58%, #4a32122e, transparent 70%),
-		radial-gradient(80% 40% at 70% 82%, #2a1f5230, transparent 72%),
-		#05090c;
+		radial-gradient(60% 34% at 50% 31%, #0f4a3a75, transparent 75%),
+		radial-gradient(70% 30% at 88% 8%, #12403f4d, transparent 70%),
+		radial-gradient(65% 32% at 6% 58%, #0d352b4d, transparent 70%),
+		radial-gradient(80% 40% at 70% 82%, #0b2c2a66, transparent 72%),
+		#050b0b;
 }
 :root[data-theme='rhoe'] body::after {
 	content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
@@ -58,7 +61,7 @@
 }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
-:root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #1d7a5c; border-color: transparent; color: #f2fffa; }
+:root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b3261e; border-color: transparent; color: #fff6f4; }
 :root[data-theme='rhoe'] :focus-visible { outline: 2px solid var(--neutral); outline-offset: 2px; }
 
 /* Domyślne wartości dla klocków .rh-*: edytor składników działa też w pozostałych motywach. */
@@ -79,8 +82,8 @@
 .rh-btn:hover:not(:disabled) { background: var(--face-on); }
 .rh-btn:disabled { opacity: 0.45; cursor: default; }
 .rh-btn.on { background: var(--face-on); color: var(--kcal); }
-.rh-btn.main { background: linear-gradient(100deg, #36d6a05c, #2b9bb04d 55%, #f6b24e4d); font-weight: 500; }
-.rh-btn.main:hover:not(:disabled) { background: linear-gradient(100deg, #36d6a085, #2b9bb070 55%, #f6b24e73); }
+.rh-btn.main { background: linear-gradient(100deg, #d92d22c2, #a81d1ab8); font-weight: 500; }
+.rh-btn.main:hover:not(:disabled) { background: linear-gradient(100deg, #e8372bd9, #bd2320d1); }
 .rh-btn.bare { background: none; color: var(--text-2); }
 .rh-btn.bare.on { color: var(--kcal); }
 .rh-btn.square { width: 44px; padding: 0; flex: none; }

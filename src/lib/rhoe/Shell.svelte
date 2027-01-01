@@ -52,7 +52,7 @@
 </nav>
 
 <style>
-	nav { position: fixed; inset: auto 0 0; z-index: 40; display: flex; justify-content: center; padding: 0.8rem 0.5rem env(safe-area-inset-bottom); background: linear-gradient(transparent, #05090c 20%); }
+	nav { position: fixed; inset: auto 0 0; z-index: 40; display: flex; justify-content: center; padding: 0.8rem 0.5rem env(safe-area-inset-bottom); background: linear-gradient(transparent, #050b0b 20%); }
 	a { flex: 0 1 9rem; height: var(--tabbar-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; color: var(--text-3); text-decoration: none; font-size: 0.72rem; letter-spacing: 0.04em; -webkit-tap-highlight-color: transparent; }
 	a[aria-current] { color: var(--kcal); }
 	.toast-at { position: fixed; inset: auto 0 calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 0.5rem); z-index: 45; display: flex; justify-content: center; padding: 0 1rem; pointer-events: none; }

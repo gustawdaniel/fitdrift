@@ -27,7 +27,7 @@ class Queue {
 	server = $state<ServerPending[]>([]);
 	sending = $state(false);
 	toast = $state<Toast | null>(null);
-	/** rośnie, gdy w dzienniku przybył posiłek — kula pochłania wtedy energię */
+	/** rośnie, gdy w dzienniku przybył posiłek — tarcza wtedy rozbłyska */
 	absorbed = $state(0);
 	open = $derived(this.server.filter((p) => p.status !== 'done'));
 

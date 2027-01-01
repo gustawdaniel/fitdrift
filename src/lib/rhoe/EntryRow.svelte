@@ -20,7 +20,7 @@
 	.name { font-family: var(--sentence); font-size: 1.1rem; line-height: 1.2; min-width: 0; }
 	.text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	small { display: block; margin-top: 0.1rem; font-size: 0.82rem; color: var(--text-3); }
-	.verified { color: var(--kcal); }
+	.verified { color: var(--text-1); }
 	.review, .incomplete { color: var(--carbs); }
 	.kcal { font-size: 1rem; }
 </style>

@@ -5,7 +5,7 @@
 	import { recordVoice, type Media } from './capture';
 	import { useUi } from './msgs';
 
-	let { onVoice, onProblem, disabled = false, recording = $bindable(false) }: { onVoice: (m: Media) => void; onProblem: (text: string) => void; disabled?: boolean; recording?: boolean } = $props();
+	let { onVoice, onProblem, disabled = false, size = 20, recording = $bindable(false) }: { onVoice: (m: Media) => void; onProblem: (text: string) => void; disabled?: boolean; size?: number; recording?: boolean } = $props();
 	const ui = useUi();
 	let rec: Awaited<ReturnType<typeof recordVoice>> | null = null;
 	let starting = false;
@@ -39,7 +39,7 @@
 </script>
 
 <button type="button" class="rh-btn square" class:rec={recording} onclick={toggle} {disabled} aria-label={recording ? ui().t.stop : ui().t.voice} title={recording ? ui().t.stop : ui().t.voice}>
-	{#if recording}<Square size={16} fill="currentColor" />{:else}<Mic size={20} />{/if}
+	{#if recording}<Square size={size - 4} fill="currentColor" />{:else}<Mic {size} strokeWidth={size > 20 ? 1.6 : 2} />{/if}
 </button>
 
 <style>
