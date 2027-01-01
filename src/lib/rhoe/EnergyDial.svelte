@@ -119,6 +119,9 @@
 	.full { width: 1.5em; margin-bottom: 0.25em; color: var(--text-3); line-height: 0; }
 	.full.on { color: var(--kcal); }
 	.read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; font-size: max(11px, 3.5cqw); color: var(--text-2); }
+	/* mała tarcza: cztery cyfry mają zostawić wolny brzeg w środkowym kole */
+	.small .read { font-size: 9.5px; }
+	.small .read strong { font-size: 2.75em; }
 	/* pogrubione są tylko zjedzone kalorie */
 	.read strong { font-family: 'Oxanium Digits', Oxanium, sans-serif; font-size: 3.05em; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--text-1); }
 	.left { color: var(--text-1); }
