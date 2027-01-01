@@ -67,7 +67,7 @@
 }
 :root[data-theme='rhoe'] :is(.rh-btn, .rh-field, .card button, .stats div) { border-radius: 0; }
 /* niski pasek (dzień, komunikat) jest za mały na rysunek z poświatą, dostaje samą dolną krawędź */
-:root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 10px 26px -14px #ff1428; }
+:root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 9px 22px -14px #ff1428a6; }
 :root[data-theme='rhoe'] .rh-pane.strip::before { clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--crt), linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%), #0a0a0cf2; }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
