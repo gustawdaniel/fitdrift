@@ -1,9 +1,20 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import FoodFlow from '../../lib/components/charts/FoodFlow.svelte';
+	import MacroChart from '../../lib/components/charts/MacroChart.svelte';
+	import MacroTriangle from '../../lib/components/charts/MacroTriangle.svelte';
+	import MealClock from '../../lib/components/charts/MealClock.svelte';
+	import NutrientRose from '../../lib/components/charts/NutrientRose.svelte';
+	import YearMap from '../../lib/components/charts/YearMap.svelte';
 	import GoalChart from '../../lib/components/GoalChart.svelte';
 	import WeightChart from '../../lib/components/WeightChart.svelte';
 	import MacroHourChart from '../../lib/components/MacroHourChart.svelte';
 	import WeekdayHeatmap from '../../lib/components/WeekdayHeatmap.svelte';
+	import Grid from '@lucide/svelte/icons/grid-3x3';
+	import Orbit from '@lucide/svelte/icons/orbit';
+	import Pill from '@lucide/svelte/icons/pill';
+	import Triangle from '@lucide/svelte/icons/triangle';
+	import Waypoints from '@lucide/svelte/icons/waypoints';
 	import Clock from '@lucide/svelte/icons/clock';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
@@ -53,6 +64,7 @@
 		};
 	});
 
+	const targets = $derived({ kcal: data.settings.budget_kcal, protein: data.settings.protein_min_g, carbs: data.settings.carbs_max_g, fat: data.settings.fat_max_g });
 	const seriesFor = (key: Key) => data.series.map((p) => ({ date: p.date, value: p[key], entries: p.entries }));
 	const openDay = (date: string) => goto(date === data.today ? '/' : `/?d=${date}`);
 	const fmt = (n: number | null) => (n == null ? '—' : Math.round(n).toLocaleString('pl-PL'));
@@ -97,6 +109,23 @@
 		{/if}
 	</section>
 
+	{#if data.more}
+		<section class="card">
+			<h2 class="card-title"><Flame size={17} class="kcal-c" />Kalorie i makra</h2>
+			<MacroChart series={data.series} today={data.today} {targets} onOpen={openDay} />
+		</section>
+		<section class="card">
+			<h2 class="card-title"><Grid size={17} />Kalendarz</h2>
+			<YearMap days={data.more.year} today={data.today} onOpen={openDay} />
+		</section>
+		{#if data.more.meals.length}
+			<section class="card">
+				<h2 class="card-title"><Orbit size={17} />Zegar posiłków</h2>
+				<MealClock meals={data.more.meals} today={data.today} days={data.days} />
+			</section>
+		{/if}
+	{/if}
+
 	<section class="card">
 		<h2 class="card-title"><Clock size={17} />Pory dnia</h2>
 		{#if data.byHour.days > 0}
@@ -114,21 +143,38 @@
 		<WeekdayHeatmap patterns={data.patterns} />
 	</section>
 
-	{#each METRICS as m (m.key)}
-		<section class="card">
-			<h2 class="card-title"><m.icon size={17} class="{m.key}-c" />{m.label}</h2>
-			<GoalChart
-				series={seriesFor(m.key)}
-				target={m.target}
-				kind={m.kind}
-				unit={m.unit}
-				label={m.label}
-				selected=""
-				today={data.today}
-				onSelect={openDay}
-			/>
-		</section>
-	{/each}
+	{#if data.more}
+		{#if data.more.foods.length}
+			<section class="card">
+				<h2 class="card-title"><Waypoints size={17} />Skąd biorą się kalorie</h2>
+				<FoodFlow foods={data.more.foods} days={logged.length} />
+			</section>
+			<section class="card">
+				<h2 class="card-title"><Triangle size={17} />Trójkąt makr</h2>
+				<MacroTriangle series={data.series} today={data.today} {targets} onOpen={openDay} />
+			</section>
+			<section class="card">
+				<h2 class="card-title"><Pill size={17} />Witaminy i minerały</h2>
+				<NutrientRose nutrients={data.more.nutrients} />
+			</section>
+		{/if}
+	{:else}
+		{#each METRICS as m (m.key)}
+			<section class="card">
+				<h2 class="card-title"><m.icon size={17} class="{m.key}-c" />{m.label}</h2>
+				<GoalChart
+					series={seriesFor(m.key)}
+					target={m.target}
+					kind={m.kind}
+					unit={m.unit}
+					label={m.label}
+					selected=""
+					today={data.today}
+					onSelect={openDay}
+				/>
+			</section>
+		{/each}
+	{/if}
 
 	<section class="card" id="weight">
 		<h2 class="card-title"><Scale size={17} />Waga</h2>

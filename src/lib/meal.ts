@@ -169,7 +169,7 @@ function shareNutrients(items: MealItem[], total: Nutrients): MealItem[] {
 
 const SOURCE_OF: Record<string, ItemSource> = { text: 'ai', photo: 'ai', barcode: 'off', manual: 'manual' };
 
-interface EntryLike {
+export interface EntryLike {
 	name: string;
 	date: string;
 	eaten_time: string | null;

@@ -104,7 +104,7 @@
 
 <style>
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
-	.dial { flex: 1 1 0; min-height: 270px; margin: 0.9rem 0 1.9rem; }
+	.dial { flex: 1 1 0; min-height: 270px; margin: 1.4rem 0; }
 	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }
 	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-radius: 0 0 16px 16px; border-top: 0; }
 	.days .rh-btn { min-height: 48px; }
@@ -131,7 +131,7 @@
 	.none { padding: 0.9rem 0 0.5rem; }
 	/* niższe telefony: ostatni posiłek ma się zmieścić nad zakładkami */
 	@media (max-height: 760px) {
-		.dial { min-height: 242px; margin: 0.6rem 0 1.6rem; }
+		.dial { min-height: 242px; margin: 1.1rem 0; }
 		.panel { padding: 1.1rem 1.1rem 0.3rem; }
 		.macros { margin-bottom: 1.25rem; }
 		.ways { grid-template-columns: minmax(0, 1fr) 56px; grid-auto-rows: 56px; gap: 0.65rem; }

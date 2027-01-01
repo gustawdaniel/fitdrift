@@ -38,7 +38,7 @@
 }
 /* --glow: siła światła na szkle. Karty wykresów i ustawień stoją jedna pod drugą, więc świecą słabiej. */
 :root[data-theme='rhoe'] { --glow: 1; }
-:root[data-theme='rhoe'] .card { --glow: 0.55; }
+:root[data-theme='rhoe'] .card { --glow: 0.55; --mark-glow: drop-shadow(0 0 5px #ffffff40); }
 :root[data-theme='rhoe'], :root[data-theme='rhoe'] .card {
 	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
 		radial-gradient(46% 46px at 40% 0, color-mix(in srgb, var(--lit-2) calc(30% * var(--glow)), transparent), transparent) no-repeat,
