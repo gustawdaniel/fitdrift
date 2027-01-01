@@ -82,7 +82,7 @@
 			{#each ticks as t (t.k)}
 				<line x1={at(t.part, 1.045)[0]} y1={at(t.part, 1.045)[1]} x2={at(t.part, t.big ? 1.125 : 1.085)[0]} y2={at(t.part, t.big ? 1.125 : 1.085)[1]} class:big={t.big} class:on={t.part <= filled} />
 			{/each}
-			{#each labels as t (t.k)}<text x={at(t.part, 1.222)[0]} y={at(t.part, 1.222)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
+			{#each labels as t (t.k)}<text x={at(t.part, 1.232)[0]} y={at(t.part, 1.232)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
 			{#if spread >= 1 && kcal > 0}<path d="M{at(Math.max(0, (kcal - spread) / scale), 1.022).join(' ')}A{1.022 * Z} {1.022 * Z} 0 {(Math.min(scale, kcal + spread) - Math.max(0, kcal - spread)) / scale > 0.5 ? 1 : 0} 1 {at(Math.min(0.9999, (kcal + spread) / scale), 1.022).join(' ')}" class="span" />{/if}
 			{#if target > 0}
 				{@const [x1, y1] = at(target / scale, HUB + 0.01)}
@@ -115,7 +115,7 @@
 	line { stroke: #f1ebe859; stroke-width: 0.8; }
 	line.big { stroke: #f1ebe8a6; stroke-width: 1.5; }
 	line.on { stroke: #fff3ee; }
-	text { fill: var(--text-3); font: 300 8.6px Oxanium, sans-serif; letter-spacing: 0; text-anchor: middle; dominant-baseline: central; }
+	text { fill: var(--text-3); font: 300 7.8px Oxanium, sans-serif; letter-spacing: 0; text-anchor: middle; dominant-baseline: central; }
 	text.on { fill: var(--text-1); }
 	/* cały zakres niepewności */
 	.span { fill: none; stroke: #ff5a68; stroke-width: 2.4; }

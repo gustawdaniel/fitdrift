@@ -77,12 +77,12 @@
 			<div class="ways">
 				{#if recording}<p class="rh-text listening" role="status">{ui().t.listening}…</p>
 				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.describe} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
+				<button type="button" class="rh-btn square" onclick={() => (weighing = true)} aria-label={ui().t.addWeight} title={ui().t.addWeight}><Scale size={24} strokeWidth={1.6} /></button>
 				<VoiceButton size={24} bind:recording onVoice={send} onProblem={(t) => queue.say({ text: t, bad: true })} />
 				{#if typed.length > 2}<button class="rh-btn main big">{ui().t.send}</button>
 				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = 'list')}>{ui().t.more}</button>{/if}
 				<button type="button" class="rh-btn square" onclick={() => (logging = 'scan')} aria-label={ui().t.barcode} title={ui().t.barcode}><ScanBarcode size={24} strokeWidth={1.6} /></button>
 				<button type="button" class="rh-btn square" onclick={() => camera.click()} aria-label={ui().t.camera} title={ui().t.camera}><Camera size={24} strokeWidth={1.6} /></button>
-				<button type="button" class="rh-btn square" onclick={() => (weighing = true)} aria-label={ui().t.addWeight} title={ui().t.addWeight}><Scale size={24} strokeWidth={1.6} /></button>
 			</div>
 		</form>
 		<PendingList />
@@ -111,8 +111,8 @@
 	form { margin: 0; }
 	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
-	/* pole na całą szerokość i mikrofon, pod nimi lista i trzy ikonki; mikrofon stoi równo z ostatnią */
-	.ways { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 60px); grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
+	/* pole i lista jedno pod drugim, obok kwadrat z czterech ikonek; mikrofon dokładnie nad aparatem */
+	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
 	/* neon: sama linia ze ściętym rogiem, w środku przezroczysto; poświata jest na przycisku, bo clip-path by ją uciął */
@@ -125,19 +125,18 @@
 	.ways > .big:not(.main):active { color: #ffc2c8; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
-	.ways > :is(textarea, .listening) { grid-column: span 3; }
 	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
 	.big { padding: 0 0.6rem; font-size: 1rem; line-height: 1.2; }
-	@media (max-width: 420px) { .big { padding: 0 0.2rem; font-size: 0.88rem; letter-spacing: 0.02em !important; } }
+	@media (max-width: 400px) { .ways textarea { padding: 0.45rem 0.4rem 0.45rem 0.75rem; } .ways textarea::placeholder { font-size: 1.05rem; } .big { padding: 0 0.3rem; font-size: 0.92rem; letter-spacing: 0.01em !important; } }
 	.none { padding: 0.9rem 0 0.5rem; }
 	/* niższe telefony: cały panel ma się zmieścić nad zakładkami */
 	@media (max-height: 760px) {
 		.dial { min-height: 242px; margin: 1.1rem 0; }
 		.panel { padding: 1.1rem; }
 		.macros { margin-bottom: 1.25rem; }
-		.ways { grid-template-columns: minmax(0, 1fr) repeat(3, 56px); grid-auto-rows: 56px; gap: 0.65rem; }
+		.ways { grid-template-columns: minmax(0, 1fr) 56px 56px; grid-auto-rows: 56px; gap: 0.65rem; }
 		.ways textarea::placeholder { line-height: 2.5rem; }
 	}
 	@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
