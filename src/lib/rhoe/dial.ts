@@ -35,9 +35,9 @@ void main(){
 	float face=smoothstep(px,-px,r-${FACE.toFixed(2)});
 	// w której części jesteśmy i jak daleko do jej brzegów
 	float lo=0.,hi=1.;vec3 c=vec3(.10,.16,.16);float fuel=0.;
-	if(a<b1){hi=b1;c=vec3(.10,.72,.95);fuel=1.;}
-	else if(a<b2){lo=b1;hi=b2;c=vec3(1.,.56,.10);fuel=1.;}
-	else if(a<b3){lo=b2;hi=b3;c=vec3(.53,.34,1.);fuel=1.;}
+	if(a<b1){hi=b1;c=vec3(.53,.34,1.);fuel=1.;}
+	else if(a<b2){lo=b1;hi=b2;c=vec3(.10,.72,.95);fuel=1.;}
+	else if(a<b3){lo=b2;hi=b3;c=vec3(1.,.56,.10);fuel=1.;}
 	else if(a<b4){lo=b3;hi=b4;c=vec3(.45,.60,.58);fuel=1.;}
 	else lo=b4;
 	float whole=step(.9995,hi-lo);

@@ -15,7 +15,6 @@
 	);
 	const micro = $derived(all.filter((n) => n.group === 'micro'));
 	const rest = $derived(all.filter((n) => n.group !== 'micro' && n.value != null));
-	const partial = $derived(all.some((n) => n.value != null && n.least));
 	const known = $derived(micro.some((n) => n.value != null));
 	const digits = (v: number) => (v >= 100 ? 0 : 1);
 </script>
@@ -40,7 +39,6 @@
 	<h2 class="rh-label">{ui().t.nutrients}</h2>
 	{#if known}{@render grid(micro)}{:else}<p class="rh-text">{ui().t.noMicro}</p>{/if}
 	{#if rest.length}<h3 class="rh-label">{ui().t.otherNutrients}</h3>{@render grid(rest)}{/if}
-	{#if known || rest.length}<p class="rh-text note">{ui().t.refNote}{#if partial}{' '}{ui().t.leastNote}{/if}</p>{/if}
 </section>
 
 <style>
@@ -56,5 +54,4 @@
 	.bar i { display: block; height: 100%; background: #d8dcdc; }
 	.sub { grid-column: 1 / -1; color: var(--text-3); font-size: 0.8rem; font-weight: 300; }
 	p { margin: 0; }
-	.note { margin-top: 1rem; color: var(--text-3); font-size: 0.95rem; line-height: 1.3; }
 </style>
