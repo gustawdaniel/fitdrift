@@ -1,6 +1,5 @@
 <script lang="ts">
 	import Camera from '@lucide/svelte/icons/camera';
-	import Scale from '@lucide/svelte/icons/scale';
 	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import Logo from '../components/LogoIcon.svelte';
 	import type { FoodLog } from '../types';
@@ -10,7 +9,6 @@
 	import LogSheet from './LogSheet.svelte';
 	import { clock, useUi } from './msgs';
 	import VoiceButton from './VoiceButton.svelte';
-	import WeightSheet from './WeightSheet.svelte';
 	import type { Media } from './capture';
 	import PendingList from './PendingList.svelte';
 	import { queue } from './queue.svelte';
@@ -18,14 +16,11 @@
 	interface Data {
 		today: string;
 		entries: FoodLog[];
-		dayWeight: number | null;
-		lastWeight: { date: string; weight: number | null } | null;
 		settings: { budget_kcal: number; protein_min_g: number | null; carbs_max_g: number | null; fat_max_g: number | null };
 	}
 	let { data }: { data: Data } = $props();
 	const ui = useUi();
 	let logging = $state<'list' | 'scan' | null>(null);
-	let weighing = $state(false);
 	let text = $state('');
 	let recording = $state(false);
 	const typed = $derived(text.trim());
@@ -77,7 +72,6 @@
 			<div class="ways">
 				{#if recording}<p class="rh-text listening" role="status">{ui().t.listening}…</p>
 				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.describe} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
-				<button type="button" class="rh-btn square" onclick={() => (weighing = true)} aria-label={ui().t.addWeight} title={ui().t.addWeight}><Scale size={24} strokeWidth={1.6} /></button>
 				<VoiceButton size={24} bind:recording onVoice={send} onProblem={(t) => queue.say({ text: t, bad: true })} />
 				{#if typed.length > 2}<button class="rh-btn main big">{ui().t.send}</button>
 				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = 'list')}>{ui().t.more}</button>{/if}
@@ -92,7 +86,6 @@
 </main>
 
 {#if logging}<LogSheet day={data.today} today={data.today} scan={logging === 'scan'} onClose={() => (logging = null)} onCamera={() => camera.click()} />{/if}
-{#if weighing}<WeightSheet today={data.today} current={data.dayWeight} last={data.lastWeight} onClose={() => (weighing = false)} />{/if}
 
 <style>
 	.brand { justify-content: center; }
@@ -111,7 +104,7 @@
 	form { margin: 0; }
 	textarea { resize: none; border: 0; border-left: 2px solid #ff1a2e; background: #000; box-shadow: inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
-	/* pole i lista jedno pod drugim, obok kwadrat z czterech ikonek; mikrofon dokładnie nad aparatem */
+	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą; skaner obok aparatu */
 	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
@@ -125,11 +118,11 @@
 	.ways > .big:not(.main):active { color: #ffc2c8; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
+	.ways > :is(textarea, .listening) { grid-column: span 2; }
 	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
 	.big { padding: 0 0.6rem; font-size: 1rem; line-height: 1.2; }
-	@media (max-width: 400px) { .ways textarea { padding: 0.45rem 0.4rem 0.45rem 0.75rem; } .ways textarea::placeholder { font-size: 1.05rem; } .big { padding: 0 0.3rem; font-size: 0.92rem; letter-spacing: 0.01em !important; } }
 	.none { padding: 0.9rem 0 0.5rem; }
 	/* niższe telefony: cały panel ma się zmieścić nad zakładkami */
 	@media (max-height: 760px) {
