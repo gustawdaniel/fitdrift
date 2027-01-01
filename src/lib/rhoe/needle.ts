@@ -3,8 +3,8 @@
  * Cel błądzi losowymi krokami, częściej w górę, i odbija się od końca zakresu jak obrotomierz na odcięciu.
  * Wskazówka goni go na słabo tłumionej sprężynie, więc lekko przestrzeliwuje.
  */
-const UP = 0.6; // szansa, że krok idzie w górę
-const STEP = 0.55; // największy krok
+const UP = 0.53; // szansa, że krok idzie w górę
+const STEP = 0.26; // największy krok
 const SPRING = 15; // rad/s, ok. 2,4 drgnięcia na sekundę
 const DAMPING = 0.32;
 const SUB = 1 / 120;
