@@ -43,7 +43,7 @@
 	const THEMES = [
 		{ key: 'default', label: 'Klasyczny', icon: Salad, bg: '#14171e', colors: ['#3b82f6', '#8f6cf2', '#1597b5', '#c98316'] },
 		{ key: 'pink', label: 'Róż', icon: Heart, bg: '#1b1220', colors: ['#fa26a0', '#a46bff', '#12a6b8', '#c98316'] },
-		{ key: 'rhoe', label: 'Rhoe', icon: Orbit, bg: '#071210', colors: ['#ff4a3d', '#4fd8f2', '#f6b24e', '#ab8cff'] }
+		{ key: 'rhoe', label: 'Rhoe', icon: Orbit, bg: '#071210', colors: ['#ff1a2e', '#4fd8f2', '#f6b24e', '#ab8cff'] }
 	] as const;
 	// nadpisywany od razu przy kliknięciu, potem wraca do wartości z serwera
 	let theme = $derived(data.settings.theme);

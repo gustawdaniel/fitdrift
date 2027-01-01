@@ -18,16 +18,16 @@
 	--text-2: #d2ccc9;
 	--text-3: #a59e9b;
 	/* akcent: czerwień wskazówki prędkościomierza; zielony zostaje tylko znakiem „cel spełniony” na wykresach */
-	--neutral: #ff4a3d;
-	--kcal: #ff5a4d;
+	--neutral: #ff1a2e;
+	--kcal: #ff3847;
 	--good: #4fe3b0;
 	--protein: #4fd8f2;
 	--carbs: #f6b24e;
 	--fat: #ab8cff;
 
 	/* szkło: przydymione, z cienkim światłem na górnej krawędzi */
-	--lit-1: #ff3b2f;
-	--lit-2: #ff9a80;
+	--lit-1: #ff1428;
+	--lit-2: #ff5263;
 	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #12231fa6, #070f0ec4 58%, #141d1ba6);
 	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
 		radial-gradient(70% 120px at 28% 0, color-mix(in srgb, var(--lit-1) 9%, transparent), transparent) top/100% 120px no-repeat,
@@ -61,7 +61,7 @@
 }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
-:root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b3261e; border-color: transparent; color: #fff6f4; }
+:root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b01226; border-color: transparent; color: #fff6f4; }
 :root[data-theme='rhoe'] :focus-visible { outline: 2px solid var(--neutral); outline-offset: 2px; }
 
 /* Domyślne wartości dla klocków .rh-*: edytor składników działa też w pozostałych motywach. */
@@ -82,8 +82,8 @@
 .rh-btn:hover:not(:disabled) { background: var(--face-on); }
 .rh-btn:disabled { opacity: 0.45; cursor: default; }
 .rh-btn.on { background: var(--face-on); color: var(--kcal); }
-.rh-btn.main { background: linear-gradient(100deg, #d92d22c2, #a81d1ab8); font-weight: 500; }
-.rh-btn.main:hover:not(:disabled) { background: linear-gradient(100deg, #e8372bd9, #bd2320d1); }
+.rh-btn.main { background: linear-gradient(100deg, #d4142ac2, #a00d22b8); font-weight: 500; }
+.rh-btn.main:hover:not(:disabled) { background: linear-gradient(100deg, #e61c33d9, #b81229d1); }
 .rh-btn.bare { background: none; color: var(--text-2); }
 .rh-btn.bare.on { color: var(--kcal); }
 .rh-btn.square { width: 44px; padding: 0; flex: none; }

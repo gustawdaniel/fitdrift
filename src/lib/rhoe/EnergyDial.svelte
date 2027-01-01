@@ -33,8 +33,14 @@
 	const labels = $derived(ticks.filter((t) => t.big && Math.abs(t.k - target) >= 150));
 	const COLORS = ['var(--protein)', 'var(--carbs)', 'var(--fat)', 'var(--text-3)'];
 	const arcs = $derived(slices.map((v, i) => ({ v, from: slices.slice(0, i).reduce((a, b) => a + b, 0), color: COLORS[i] })).filter((a) => a.v > 0.001));
-	// poświata za tarczą: kolory zjedzonych części w ich miejscach, reszta czerwona jak obręcz
-	const glow = $derived(`conic-gradient(${[...arcs.map((a) => `${a.color} ${(a.from * 100 + 1).toFixed(1)}% ${((a.from + a.v) * 100 - 1).toFixed(1)}%`), `var(--neutral) ${Math.min(98, filled * 100 + 4).toFixed(1)}% 99%`].join(', ')})`);
+	// poświata za tarczą: za makrami świecą tylko ich kolory, czerwień obręczy wygasa miękko przy ich brzegach
+	const glow = $derived.by(() => {
+		if (!arcs.length) return 'var(--neutral)';
+		const soft = Math.min(5, (1 - filled) * 50);
+		const stops = arcs.map((a) => `${a.color} ${(a.from * 100 + 1).toFixed(1)}% ${Math.max(a.from * 100 + 1, (a.from + a.v) * 100 - 1).toFixed(1)}%`);
+		if (soft > 1) stops.push(`var(--neutral) ${(filled * 100 + soft).toFixed(1)}% ${(100 - soft).toFixed(1)}%`);
+		return `conic-gradient(${stops.join(', ')}, ${arcs[0].color})`;
+	});
 	const MID = ((1 + HUB) / 2) * Z;
 	const LEN = 2 * Math.PI * MID;
 
@@ -62,7 +68,7 @@
 <div class="space">
 	<div class="dial" role="img" aria-label={spoken}>
 		<div class="glow" style:background={glow}></div>
-		<div class="neon"></div>
+		<div class="glow tight" style:background={glow}></div>
 		<canvas bind:this={canvas} class:drawn={dial}></canvas>
 		<svg viewBox="{-V} {-V} {V * 2} {V * 2}" aria-hidden="true">
 			{#if !dial}
@@ -92,9 +98,8 @@
 	.space { width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
 	.dial { position: relative; width: min(100cqw, 100cqh, 440px); aspect-ratio: 1; container-type: inline-size; }
 	/* nieruchome warstwy pod płótnem: rysują się raz, więc nie grzeją telefonu */
-	.glow, .neon { position: absolute; inset: 2.2%; border-radius: 50%; }
-	.glow { filter: blur(26px) saturate(1.3); opacity: 0.6; }
-	.neon { box-shadow: 0 0 5px 1px #ff6a5ce6, 0 0 20px 3px #ff3b2f99, 0 0 60px 8px #ff2a1f4d; }
+	.glow { position: absolute; inset: 0; border-radius: 50%; filter: blur(28px) saturate(1.35); opacity: 0.75; }
+	.glow.tight { inset: 1.4%; filter: blur(5px) saturate(1.2) brightness(1.1); opacity: 0.9; }
 	canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 	canvas { opacity: 0; transition: opacity 0.5s; }
 	canvas.drawn { opacity: 1; }

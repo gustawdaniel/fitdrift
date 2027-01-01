@@ -73,16 +73,18 @@ void main(){
 	vec3 col=mix(dial,mix(empty,gel,fuel),in_);
 	// obręcz: cienki metal z czerwonym światłem na górze
 	float rim=exp(-pow((r-${(FACE - 0.012).toFixed(3)})/.010,2.));
-	vec3 lit=mix(vec3(1.,.20,.15),vec3(1.,.55,.42),smoothstep(-.7,.8,v.x));
-	col+=rim*(vec3(.26,.25,.25)+lit*pow(max(dir.y*.5+.5,0.),3.)*1.1);
+	vec3 lit=mix(vec3(1.,.05,.12),vec3(1.,.24,.32),smoothstep(-.7,.8,v.x));
+	// nad makrami obręcz bierze ich kolor, z miękkim przejściem w czerwień
+	float eaten=fuel*smoothstep(0.,.04,a)*smoothstep(0.,.04,b4-a);
+	col+=rim*mix(vec3(.26,.25,.25)+lit*pow(max(dir.y*.5+.5,0.),3.)*1.1,c*.9+.1,eaten);
 	col+=exp(-pow((r-${(HUB - 0.022).toFixed(3)})/.007,2.))*(vec3(.18,.165,.165)+lit*max(dir.y,0.)*.35);
 	// wskazówka na końcu zjedzonej części
 	float na=b4*TAU;vec2 nd=vec2(sin(na),cos(na));
 	float along=dot(v,nd),off=abs(dot(v,vec2(nd.y,-nd.x)));
 	float span=smoothstep(${(HUB - 0.05).toFixed(2)},${(HUB - 0.03).toFixed(2)},along)*smoothstep(1.13,1.11,along);
 	float wid=mix(.024,.009,(along-${HUB.toFixed(2)})/.6);
-	col=mix(col,vec3(1.,.20,.13),span*smoothstep(wid+px,wid-px,off));col+=vec3(1.,.62,.52)*span*smoothstep(wid*.45+px,wid*.45-px,off)*.6;
-	col+=vec3(1.,.12,.07)*span*exp(-off*20.)*.7;
+	col=mix(col,vec3(1.,.05,.12),span*smoothstep(wid+px,wid-px,off));col+=vec3(1.,.50,.56)*span*smoothstep(wid*.45+px,wid*.45-px,off)*.6;
+	col+=vec3(1.,.03,.08)*span*exp(-off*20.)*.7;
 	// odblask szyby
 	float sheen=smoothstep(.10,-.5,v.x*.55-v.y*.8+.62+.18*v.x*v.x)*smoothstep(1.3,.9,r);
 	col+=vec3(.8,.95,.92)*sheen*.045;
