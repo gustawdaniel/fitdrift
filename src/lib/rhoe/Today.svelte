@@ -4,6 +4,7 @@
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { FoodLog } from '../types';
+	import { energyError } from '../uncertainty';
 	import { shrinkPhoto } from './capture';
 	import EnergyDial from './EnergyDial.svelte';
 	import EntryRow from './EntryRow.svelte';
@@ -69,7 +70,7 @@
 		<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
 		<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
 	</header>
-	<div class="dial"><EnergyDial {kcal} {target} protein={macros[0].value} carbs={macros[1].value} fat={macros[2].value} absorbed={queue.absorbed} /></div>
+	<div class="dial"><EnergyDial {kcal} {target} protein={macros[0].value} carbs={macros[1].value} fat={macros[2].value} error={energyError(data.entries)} absorbed={queue.absorbed} /></div>
 
 	<section class="rh-pane panel">
 		<ul class="macros rh-num">

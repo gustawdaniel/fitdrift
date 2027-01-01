@@ -1,5 +1,6 @@
 import { NUTRIENT_KEYS, NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import type { FoodEstimate, FoodItem } from '../types';
+import { estimateError } from '../uncertainty';
 import { env } from './env';
 import { log } from './log';
 
@@ -17,6 +18,7 @@ const RULES = `Zasady:
 - Jeśli widać opakowanie lub etykietę z wartościami odżywczymi, użyj ich zamiast szacunku.
 - Nazwy po polsku, krótkie (np. "Pierś z kurczaka, grillowana").
 - nutrients: dla CAŁEGO posiłku podaj cukry proste, błonnik, kwasy tłuszczowe nasycone, jedno- i wielonienasycone (g), sód, potas, wapń, magnez, żelazo, cynk, witaminę C (mg) oraz witaminy D i B12 (µg) — typowe wartości z tabel składu żywności; sól ze smażenia i przypraw licz do sodu.
+- weighed: true tylko wtedy, gdy ilość TEGO składnika podał użytkownik w g, ml albo w opakowaniach o znanej masie lub widać ją na wadze kuchennej. Sztuki, łyżki, „porcja” i Twój szacunek to false.
 - confidence: "high" gdy składniki i porcje są jednoznaczne, "medium" przy typowym daniu z niepewną porcją, "low" gdy zdjęcie jest niewyraźne lub danie nie do rozpoznania.`;
 
 const TEXT_PROMPT = `Oszacuj wartości odżywcze posiłku opisanego przez użytkownika. Gdy ilość nie jest podana, przyjmij typową porcję (np. 1 jabłko ≈ 180 g, 1 kromka chleba ≈ 35 g).\n${RULES}`;
@@ -33,7 +35,8 @@ const ITEM = {
 		calories: { type: 'NUMBER' },
 		protein_g: { type: 'NUMBER' },
 		fat_g: { type: 'NUMBER' },
-		carbs_g: { type: 'NUMBER' }
+		carbs_g: { type: 'NUMBER' },
+		weighed: { type: 'BOOLEAN' }
 	},
 	required: ['name', 'grams', 'calories', 'protein_g', 'fat_g', 'carbs_g']
 };
@@ -187,6 +190,9 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 	}
 
 	const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+	const confidence = p.confidence === 'high' || p.confidence === 'low' ? p.confidence : 'medium';
+	// w samym opisie bez żadnej liczby nikt niczego nie zważył, cokolwiek twierdzi model
+	const mayWeigh = !!image || /\d/.test(text);
 	const items: FoodItem[] = (Array.isArray(p.items) ? p.items : [])
 		.map((it: Record<string, unknown>) => ({
 			name: typeof it.name === 'string' ? it.name : 'Składnik',
@@ -194,7 +200,8 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 			calories: n(it.calories) ?? 0,
 			protein_g: n(it.protein_g) ?? 0,
 			fat_g: n(it.fat_g) ?? 0,
-			carbs_g: n(it.carbs_g) ?? 0
+			carbs_g: n(it.carbs_g) ?? 0,
+			error: estimateError(mode === 'photo' ? 'photo' : 'text', confidence, mayWeigh && it.weighed === true)
 		}))
 		.filter((it: FoodItem) => it.grams > 0 || it.calories > 0);
 
@@ -203,8 +210,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		throw new NoFoodError(isAudio ? 'Nie usłyszano nazwy jedzenia — nagraj jeszcze raz albo wpisz opis' : image ? 'Nie rozpoznano jedzenia na zdjęciu — spróbuj z bliska albo dopisz opis' : 'Nie udało się oszacować posiłku');
 	}
 
-	const sum = (k: keyof Omit<FoodItem, 'name'>) => Math.round(items.reduce((s, it) => s + it[k], 0) * 10) / 10;
-	const confidence = p.confidence === 'high' || p.confidence === 'low' ? p.confidence : 'medium';
+	const sum = (k: keyof Omit<FoodItem, 'name' | 'error'>) => Math.round(items.reduce((s, it) => s + it[k], 0) * 10) / 10;
 	const usage = data?.usageMetadata ?? {};
 	log('info', 'gemini_ok', {
 		...ctx,

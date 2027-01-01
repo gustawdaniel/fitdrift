@@ -21,6 +21,22 @@ Decisions a maintainer needs to know.
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
+- **Needle.** On Today it trembles within the typical error of the day's energy, in the weekly diary it stands still; the number and the coloured parts stay still.
+  Each ingredient keeps its error in `error` (0.25 = ±25%), set when it is estimated; older rows get it from their source.
+  Errors add up within a meal and partly cancel between meals (`src/lib/uncertainty.ts`). Motion is in
+  `src/lib/rhoe/needle.ts`: random steps, more often up, bouncing off the end of the range. It is off with reduced motion.
+
+  | How it was logged | sure | typical | unsure |
+  |---|---|---|---|
+  | Photo | ±15% | ±25% | ±40% |
+  | Description without weights | ±15% | ±20% | ±35% |
+  | Weight given by the person, or a database product | | ±10% | |
+  | Packaged product by barcode | | ±7% | |
+
+  In a feeding trial models were off by 17 to 25% per meal from photos ([arXiv 2610.26538](https://arxiv.org/pdf/2610.26538)).
+  Measured energy of snacks was mostly 0 to 14% above the label ([PMC3605747](https://pmc.ncbi.nlm.nih.gov/articles/PMC3605747)),
+  a spread of about ±7%. The remaining figures are our choice. The model marks an ingredient as `weighed` only when its
+  weight was given or shows on a kitchen scale.
 - **Diary by week (Rhoe theme).** `/diary` shows one week from Monday, with arrows; `?w=` takes any date in it.
   The dial shows the average day and the tiles count days on target (`src/lib/week.ts`). Only finished days
   with entries count. The same tiles are left out of Charts in this theme.

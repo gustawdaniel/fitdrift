@@ -7,7 +7,8 @@
 	import Send from '@lucide/svelte/icons/send-horizontal';
 	import Undo from '@lucide/svelte/icons/undo-2';
 	import { energyOf } from '../chartData';
-	import { mealTotals, toMeal, type MealDiff, type MealItem, type MealOp } from '../meal';
+	import { mealTotals, parseMeta, toMeal, type MealDiff, type MealItem, type MealOp } from '../meal';
+	import { itemError } from '../uncertainty';
 	import type { FoodLog, Per100, Portion } from '../types';
 	import AmountPicker from './AmountPicker.svelte';
 	import { ApiError, call } from './api';
@@ -30,6 +31,7 @@
 	let current = $state.raw<Entry | null>(null);
 	const shown = $derived(current?.id === entry.id ? current : entry);
 	const meal = $derived(toMeal(shown));
+	const photo = $derived(parseMeta(shown.meta).source === 'photo');
 	const totals = $derived(mealTotals(meal.items));
 	const shares = $derived.by(() => {
 		const e = energyOf(totals.kcal ?? 0, totals.protein ?? 0, totals.carbs ?? 0, totals.fat ?? 0);
@@ -184,7 +186,7 @@
 							{#if it.was}<br />{ui().t.from} {it.was}{/if}
 						</small>
 					</span>
-					<span class="rh-num amount">{it.grams ? `${ui().num(it.grams, 1)} g` : ui().t.unknownGrams}<small>{ui().num(it.calories)} kcal</small></span>
+					<span class="rh-num amount">{it.grams ? `${ui().num(it.grams, 1)} g` : ui().t.unknownGrams}<small>{ui().num(it.calories)} ±{ui().num(itemError(it, photo))} kcal</small></span>
 				</button>
 				{#if open === it.id}
 					<div class="edit">

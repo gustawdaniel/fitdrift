@@ -64,11 +64,13 @@ ${audio ? 'Poprawka jest na nagraniu.' : `Poprawka: ${text}`}`;
 	} catch {
 		throw new Error('Gemini: poprawka nie jest JSON');
 	}
-	return readCorrection(raw, meal, prefs);
+	// bez liczby w poprawce („trochę mniej sosu”) gramy dobrał model; w nagraniu tego nie widać, więc zakładamy to samo
+	return readCorrection(raw, meal, prefs, !/\d/.test(text));
 }
 
 /** Odpowiedź modelu → operacje. Nieznane składniki i niepełne zmiany odpadają, zamiast zgadywać. */
-export function readCorrection(raw: unknown, meal: Meal, prefs: Preference[]): MealOp[] {
+export function readCorrection(raw: unknown, meal: Meal, prefs: Preference[], rough = false): MealOp[] {
+	const about = rough ? { rough } : {};
 	const list = (raw as { changes?: unknown })?.changes;
 	const ops: MealOp[] = [];
 	const used = new Set<string>();
@@ -90,21 +92,21 @@ export function readCorrection(raw: unknown, meal: Meal, prefs: Preference[]): M
 		};
 		if (c.action === 'add') {
 			const p = product();
-			if (p && grams) ops.push({ op: 'add', product: p, grams });
+			if (p && grams) ops.push({ op: 'add', product: p, grams, ...about });
 			continue;
 		}
 		const item = meal.items.find((it) => it.id === c.item);
 		if (!item || used.has(item.id)) continue;
 		if (c.action === 'remove') ops.push({ op: 'remove', item: item.id });
-		else if (c.action === 'quantity' && grams) ops.push({ op: 'set_quantity', item: item.id, grams });
+		else if (c.action === 'quantity' && grams) ops.push({ op: 'set_quantity', item: item.id, grams, ...about });
 		else if (c.action === 'replace') {
 			const p = product();
 			if (!p || (!grams && !(item.grams > 0))) continue;
 			// model czasem „podmienia” na to samo, gdy chodziło tylko o ilość
 			if (p.source === 'ai' && foodKey(p.name) === foodKey(item.name)) {
 				if (!grams) continue;
-				ops.push({ op: 'set_quantity', item: item.id, grams });
-			} else ops.push({ op: 'replace', item: item.id, product: p, ...(grams ? { grams } : {}) });
+				ops.push({ op: 'set_quantity', item: item.id, grams, ...about });
+			} else ops.push({ op: 'replace', item: item.id, product: p, ...(grams ? { grams, ...about } : {}) });
 		} else continue;
 		used.add(item.id);
 	}

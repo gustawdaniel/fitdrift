@@ -75,7 +75,7 @@ export function withPreferences(userId: number, food: FoodEstimate): FoodEstimat
 		const pref = prefs.get(foodKey(it.name)) ?? prefs.get(foodKey(it.name.split(',')[0]));
 		if (!pref || !(it.grams > 0)) return it;
 		used.push(pref.id);
-		return { ...itemFrom(pref.product, it.grams, it.id), was: it.name, preference_id: pref.id };
+		return { ...itemFrom(pref.product, it.grams, it.id), was: it.name, preference_id: pref.id, ...(it.error != null ? { error: it.error } : {}) };
 	});
 	if (!used.length) return food;
 	const kept = items.filter((it): it is MealItem => it !== null);

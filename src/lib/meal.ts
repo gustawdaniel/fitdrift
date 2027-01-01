@@ -13,6 +13,9 @@ import type { Per100, Portion } from './types';
 export const ITEM_SOURCES = ['ai', 'usda', 'off', 'recipe', 'manual', 'unknown'] as const;
 export type ItemSource = (typeof ITEM_SOURCES)[number];
 
+/** Typowy błąd kcal, gdy znamy ilość: etykieta konkretnego produktu albo średnia z bazy czy tabel. */
+export const knownError = (source: ItemSource) => (source === 'off' ? 0.07 : 0.1);
+
 export interface MealItem {
 	id: string;
 	name: string;
@@ -32,6 +35,8 @@ export interface MealItem {
 	ref?: string;
 	brand?: string;
 	confidence?: 'high' | 'medium' | 'low';
+	/** typowy błąd kcal jako ułamek, np. 0.25 = ±25% */
+	error?: number;
 	/** wartości potwierdzone lub wpisane przez użytkownika */
 	verified?: boolean;
 	/** nazwa z szacunku, zanim użytkownik albo jego zapamiętany wybór podmienił produkt */
@@ -59,10 +64,11 @@ export interface Meal {
 }
 
 export type MealOp =
-	| { op: 'set_quantity'; item: string; grams: number }
+	/** `rough`: ilość dobrał model, a nie podał jej człowiek, więc niepewność zostaje */
+	| { op: 'set_quantity'; item: string; grams: number; rough?: boolean }
 	| { op: 'set_portion'; item: string; portion: { label: string; grams: number } | null; amount?: number }
-	| { op: 'replace'; item: string; product: Product; grams?: number }
-	| { op: 'add'; product: Product; grams: number; id?: string }
+	| { op: 'replace'; item: string; product: Product; grams?: number; rough?: boolean }
+	| { op: 'add'; product: Product; grams: number; id?: string; rough?: boolean }
 	| { op: 'remove'; item: string }
 	| { op: 'rename'; item: string; name: string }
 	| { op: 'set_values'; item: string; per100: Per100 }
@@ -232,6 +238,8 @@ export function readItem(raw: unknown, i: number): MealItem | null {
 		if (v) it[k] = v;
 	}
 	if (o.confidence === 'high' || o.confidence === 'medium' || o.confidence === 'low') it.confidence = o.confidence;
+	const error = finite(o.error, 1);
+	if (error != null) it.error = error;
 	if (o.verified === true) it.verified = true;
 	if (Number.isInteger(o.preference_id)) it.preference_id = o.preference_id as number;
 	return it;
@@ -374,11 +382,12 @@ export function applyOps(meal: Meal, ops: MealOp[]): Meal {
 		const { nutrients: _gone, ...rest } = it;
 		return { ...rest, grams, per100: { kcal: p(it.calories), protein: p(it.protein_g), fat: p(it.fat_g), carbs: p(it.carbs_g), nutrients } };
 	};
+	const known = (it: MealItem, rough?: boolean): MealItem => (rough ? it : { ...it, error: knownError(it.source) });
 	for (const o of ops) {
 		switch (o.op) {
 			case 'set_quantity': {
 				const i = at(o.item);
-				out.items[i] = weigh(out.items[i], r1(positive(o.grams, 'Ilość')));
+				out.items[i] = known(weigh(out.items[i], r1(positive(o.grams, 'Ilość'))), o.rough);
 				touched = true;
 				break;
 			}
@@ -386,7 +395,7 @@ export function applyOps(meal: Meal, ops: MealOp[]): Meal {
 				const i = at(o.item);
 				const { portion: _old, ...rest } = out.items[i];
 				out.items[i] = o.portion ? { ...rest, portion: o.portion } : rest;
-				if (o.portion && o.amount != null) out.items[i] = weigh(out.items[i], r1(positive(o.amount * positive(o.portion.grams, 'Porcja'), 'Ilość')));
+				if (o.portion && o.amount != null) out.items[i] = known(weigh(out.items[i], r1(positive(o.amount * positive(o.portion.grams, 'Porcja'), 'Ilość'))));
 				touched = true;
 				break;
 			}
@@ -398,13 +407,14 @@ export function applyOps(meal: Meal, ops: MealOp[]): Meal {
 				const next = itemFrom(inheritNutrients(old, o.product), grams, old.id);
 				if (old.source === 'ai') next.was = old.was ?? old.name;
 				if (o.product.source === 'ai') next.confidence = 'medium';
-				out.items[i] = next;
+				if (old.error != null) next.error = old.error;
+				out.items[i] = o.grams != null ? known(next, o.rough) : next;
 				touched = true;
 				break;
 			}
 			case 'add':
 				if (out.items.length >= 50) throw new MealPatchError('Posiłek może mieć najwyżej 50 składników.');
-				out.items.push(itemFrom(o.product, r1(positive(o.grams, 'Ilość')), freshId()));
+				out.items.push(known(itemFrom(o.product, r1(positive(o.grams, 'Ilość')), freshId()), o.rough));
 				touched = true;
 				break;
 			case 'remove':

@@ -27,6 +27,8 @@ export interface FoodItem {
 	protein_g: number;
 	fat_g: number;
 	carbs_g: number;
+	/** typowy błąd kcal jako ułamek */
+	error?: number;
 }
 
 export interface Portion {
