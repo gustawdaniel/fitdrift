@@ -33,8 +33,8 @@
 	--tabbar-h: 3.5rem;
 }
 /* Karty wykresów i ustawień stoją jedna pod drugą, więc świecą słabiej niż panel na Dziś. */
-:root[data-theme='rhoe'] { --wash: 1; --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.45' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.27' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='2.5' opacity='.55'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='2' opacity='.55'/%3E%3C/g%3E%3C/svg%3E"); }
-:root[data-theme='rhoe'] .card { --wash: 0.4; --mark-glow: drop-shadow(0 0 5px #ffffff40); --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.2' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.12' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='2.5' opacity='.55'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='2' opacity='.55'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='rhoe'] { --wash: 1; --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.45' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.27' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='1.6' opacity='.55'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='1.4' opacity='.55'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='rhoe'] .card { --wash: 0.4; --mark-glow: drop-shadow(0 0 5px #ffffff40); --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.2' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.12' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='1.6' opacity='.55'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='1.4' opacity='.55'/%3E%3C/g%3E%3C/svg%3E"); }
 :root[data-theme='rhoe'] body { font-family: Oxanium, system-ui, sans-serif; font-weight: 300; letter-spacing: 0.01em; background: var(--bg); }
 /* głębia i ziarno za każdą stroną; nie animowane, więc nic nie kosztuje po narysowaniu */
 :root[data-theme='rhoe'] body::before {
@@ -57,7 +57,7 @@
 	border-image: var(--edge) 112 / 112px / 20px;
 }
 :root[data-theme='rhoe'] :is(.card, .rh-pane)::before {
-	content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+	content: ''; position: absolute; inset: -1px; z-index: -1; pointer-events: none;
 	clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
 	background:
 		var(--crt),
@@ -68,7 +68,7 @@
 :root[data-theme='rhoe'] :is(.rh-btn, .rh-field, .card button, .stats div) { border-radius: 0; }
 /* niski pasek (dzień, komunikat) jest za mały na rysunek z poświatą, dostaje samą dolną krawędź */
 :root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 9px 22px -14px #ff1428a6; }
-:root[data-theme='rhoe'] .rh-pane.strip::before { clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--crt), linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%), #0a0a0cf2; }
+:root[data-theme='rhoe'] .rh-pane.strip::before { inset: 0; clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--crt), linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%), #0a0a0cf2; }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
 :root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b01226; border-color: transparent; color: #fff6f4; }
