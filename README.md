@@ -29,6 +29,7 @@ and query your diary from Claude or any other MCP client.
   `get_insights`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
 - **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
 - **Import from Lose It** (CSV export).
+- **Installable** on a phone or desktop from the browser menu. It still needs a connection.
 
 ## Stack
 
