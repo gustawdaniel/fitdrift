@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit';
-import { db, getSettings, isDate, localDate, weightSeries } from '../../lib/server/db';
+import { db, getSettings, isDate, localDate } from '../../lib/server/db';
 import { NUTRIENT_KEYS } from '../../lib/nutrients';
 import type { FoodLog } from '../../lib/types';
 import { mondayOf, shiftDate } from '../../lib/week';
@@ -19,10 +19,9 @@ export function load({ url, locals }) {
 	const rows = db()
 		.prepare(`SELECT ${COLS} FROM food_logs WHERE user_id = ? AND deleted = 0 AND date BETWEEN ? AND ? ORDER BY COALESCE(eaten_time, '99'), id`)
 		.all(uid, monday, sunday) as unknown as FoodLog[];
-	const weights = new Map(weightSeries(uid).map((w) => [w.date, w.weight]));
 	const days = Array.from({ length: 7 }, (_, i) => shiftDate(sunday, -i))
 		.filter((date) => date <= today)
-		.map((date) => ({ date, weight: weights.get(date) ?? null, entries: rows.filter((r) => r.date === date) }));
+		.map((date) => ({ date, entries: rows.filter((r) => r.date === date) }));
 	const logged = (db().prepare('SELECT DISTINCT date FROM food_logs WHERE user_id = ? AND deleted = 0 ORDER BY date').all(uid) as { date: string }[]).map((r) => r.date);
 	return { today, monday, days, prev: logged.length && logged[0] < monday ? shiftDate(monday, -7) : null, next: sunday < today ? shiftDate(monday, 7) : null, settings, logged };
 }

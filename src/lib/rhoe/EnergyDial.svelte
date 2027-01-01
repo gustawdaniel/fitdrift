@@ -5,23 +5,27 @@
 	import { useUi } from './msgs';
 
 	/**
-	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to 3000 kcal (więcej, gdy cel jest wyższy), a zielona wskazówka „cel” pokazuje dzienny cel.
+	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to cel i 30% zapasu, a zielona wskazówka „cel” pokazuje dzienny cel.
+	 * Powyżej skali zegar stoi na końcu, a w środku jest „2990+”: dokładną liczbę zna dziennik, zegar nie ma straszyć.
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** dopisek pod liczbami, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali i celu w środku, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** dopisek nad liczbą, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali i celu w środku, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
 
-	const scale = $derived(target > 2900 ? Math.ceil((target * 1.15) / 500) * 500 : 3000);
+	const scale = $derived(target > 0 ? Math.round((target * 1.3) / 10) * 10 : 3000);
+	const full = $derived(target > 0 && kcal >= scale);
+	const shown = $derived(full ? `${ui().num(scale)}+` : ui().num(kcal));
+	const spread = $derived(full ? 0 : error);
 	const filled = $derived(Math.min(1, kcal / scale));
 	const slices = $derived.by((): Slices => {
 		const e = [protein * 4, carbs * 4, fat * 9];
 		const sum = e[0] + e[1] + e[2];
 		return sum > 0 ? [(e[0] / sum) * filled, (e[1] / sum) * filled, (e[2] / sum) * filled, 0] : [0, 0, 0, filled];
 	});
-	const spoken = $derived(`${caption || ui().t.dial}: ${ui().num(kcal)}${error >= 1 ? ` ±${ui().num(error)}` : ''} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
+	const spoken = $derived(`${caption || ui().t.dial}: ${shown}${spread >= 1 ? ` ±${ui().num(spread)}` : ''} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
 
 	// rysunek w skali 100: przeglądarki zaokrąglają bardzo małe pismo
 	const Z = 100;
@@ -56,7 +60,7 @@
 			dial?.destroy();
 		};
 	});
-	$effect(() => dial?.set(slices, small ? 0 : error / 3 / scale));
+	$effect(() => dial?.set(slices, small ? 0 : spread / 3 / scale));
 	let seen = 0;
 	$effect(() => {
 		if (absorbed > seen) dial?.absorb();
@@ -79,7 +83,7 @@
 				<line x1={at(t.part, 1.045)[0]} y1={at(t.part, 1.045)[1]} x2={at(t.part, t.big ? 1.125 : 1.085)[0]} y2={at(t.part, t.big ? 1.125 : 1.085)[1]} class:big={t.big} class:on={t.part <= filled} />
 			{/each}
 			{#each labels as t (t.k)}<text x={at(t.part, 1.222)[0]} y={at(t.part, 1.222)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
-			{#if error >= 1 && kcal > 0}<path d="M{at(Math.max(0, (kcal - error) / scale), 1.022).join(' ')}A{1.022 * Z} {1.022 * Z} 0 {(Math.min(scale, kcal + error) - Math.max(0, kcal - error)) / scale > 0.5 ? 1 : 0} 1 {at(Math.min(0.9999, (kcal + error) / scale), 1.022).join(' ')}" class="span" />{/if}
+			{#if spread >= 1 && kcal > 0}<path d="M{at(Math.max(0, (kcal - spread) / scale), 1.022).join(' ')}A{1.022 * Z} {1.022 * Z} 0 {(Math.min(scale, kcal + spread) - Math.max(0, kcal - spread)) / scale > 0.5 ? 1 : 0} 1 {at(Math.min(0.9999, (kcal + spread) / scale), 1.022).join(' ')}" class="span" />{/if}
 			{#if target > 0}
 				{@const [x1, y1] = at(target / scale, HUB + 0.01)}
 				{@const [x2, y2] = at(target / scale, 1.09)}
@@ -89,10 +93,10 @@
 		</svg>
 		<div class="read rh-num" aria-hidden="true">
 			{#if !small}<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>{/if}
-			<strong>{ui().num(kcal)}</strong>
-			{#if error >= 1}<span class="error">±{ui().num(error)}</span>{/if}
-			{#if !small}<span>/ {ui().num(target)} kcal</span>{/if}
 			{#if caption}<span class="caption">{caption}</span>{/if}
+			<strong>{shown}</strong>
+			{#if spread >= 1}<span class="error">±{ui().num(spread)}</span>{/if}
+			{#if !small}<span>/ {ui().num(target)} kcal</span>{/if}
 		</div>
 	</div>
 </div>

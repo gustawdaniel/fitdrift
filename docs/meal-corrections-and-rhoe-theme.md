@@ -18,8 +18,9 @@ Decisions a maintainer needs to know.
 - **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
   Today and Diary have separate components, and the default theme is unchanged. Panels are one
   static `border-image` plus gradients: no `backdrop-filter`, nothing animated. The fuel
-  dial is one WebGL shader with no library: the full circle is 3000 kcal
-  (more when the target is higher), starting at the bottom, a green needle shows the daily target, and the coloured parts are
+  dial is one WebGL shader with no library: it starts at the bottom, a green needle marks the daily target,
+  and the full circle is the target plus 30%. Above that it stays full and reads "2990+", on purpose: the
+  diary keeps the exact numbers, the dial is not there to alarm anyone. The coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
 - **Today (Rhoe theme)** always shows today; other days open in the diary, and `/?d=` redirects there.
 - **Needle.** On Today the needle and the coloured parts tremble within a third of the typical error of the day's energy.

@@ -20,7 +20,7 @@
 		today: string;
 		monday: string;
 		/** od najnowszego; dni, których jeszcze nie było, tu nie ma */
-		days: { date: string; weight: number | null; entries: FoodLog[] }[];
+		days: { date: string; entries: FoodLog[] }[];
 		prev: string | null;
 		next: string | null;
 		/** dni z wpisami, od najstarszego */
@@ -80,14 +80,13 @@
 		{#each data.days as d (d.date)}
 			<section class="day" aria-label={ui().day(d.date, data.today)}>
 				<div class="rh-row head">
-					<h2><a href="/diary/{d.date}">{ui().day(d.date, data.today)}</a></h2>
+					<h2><a href="/diary/{d.date}"><span class="name">{ui().day(d.date, data.today)}</span><span class="more">{ui().t.dayView}<ChevronRight size={15} /></span></a></h2>
 					{#if d.entries.length}<p class="rh-num">{ui().num(total(d.entries, 'calories'))} kcal</p>{/if}
 					<button class="rh-btn bare square" onclick={() => (logDay = d.date)} aria-label="{ui().t.logFood}, {ui().day(d.date, data.today)}"><Plus size={20} /></button>
 				</div>
 				{#if d.entries.length}
 					<ul class="rh-list line">{#each d.entries as e (e.id)}<li><EntryRow entry={e} onOpen={(x) => (openId = x.id)} /></li>{/each}</ul>
 				{:else}<p class="rh-text none">{ui().t.noEntries}</p>{/if}
-				<a class="more" href="/diary/{d.date}">{ui().t.dayView}{#if d.weight != null}<span class="rh-num">{ui().num(d.weight, 1)} kg</span>{/if}<ChevronRight size={17} /></a>
 			</section>
 		{/each}
 	</div>
@@ -109,11 +108,9 @@
 	.head p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
 	.head .rh-btn { margin-right: -0.7rem; }
 	.none { padding: 0.8rem 0; }
-	h2 a { display: block; line-height: 44px; color: inherit; text-decoration: none; }
-	h2 a::first-letter { text-transform: uppercase; }
-	.more { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text-2); font-size: 0.9rem; text-decoration: none; }
-	.more span { margin-left: auto; color: var(--text-3); }
-	.more > :global(svg:only-of-type) { color: var(--text-3); }
-	.more:not(:has(span)) { justify-content: space-between; }
+	h2 a { display: flex; align-items: center; gap: 0.7rem; min-height: 44px; color: inherit; text-decoration: none; }
+	.name { display: inline-block; white-space: nowrap; }
+	.name::first-letter { text-transform: uppercase; }
+	.more { display: inline-flex; align-items: center; gap: 0.1rem; color: var(--text-3); font-size: 0.85rem; font-weight: 300; white-space: nowrap; }
 	main { position: relative; margin: -1rem 0 0; }
 </style>
