@@ -98,10 +98,10 @@
 		{:else}<p class="rh-text none">{ui().t.noEntries}</p>{/if}
 
 		{#if es.length}
-			{#if es.some((e) => minutes(e.eaten_time) != null && (e.calories ?? 0) > 0)}{#key data.date}<DayChart entries={es} usual={data.usual} target={data.settings.budget_kcal} now={running} />{/key}{/if}
 			{#if facts.length}
 				<dl class="facts">{#each facts as f (f.what)}<div><dt>{f.what}</dt><dd>{f.value}{#if f.note}<small class="rh-num">{f.note}</small>{/if}</dd></div>{/each}</dl>
 			{/if}
+			{#if es.some((e) => minutes(e.eaten_time) != null && (e.calories ?? 0) > 0)}{#key data.date}<DayChart entries={es} usual={data.usual} target={data.settings.budget_kcal} now={running} />{/key}{/if}
 		{/if}
 	</div>
 </main>
