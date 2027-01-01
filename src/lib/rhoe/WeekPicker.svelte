@@ -18,17 +18,14 @@
 		const [y, m] = month.split('-').map(Number);
 		month = new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
 	};
-	const weeks = $derived.by(() => {
-		const out: string[] = [];
-		for (let w = mondayOf(`${month}-01`); w.slice(0, 7) <= month; w = shiftDate(w, 7)) out.push(w);
-		return out;
-	});
+	// zawsze sześć wierszy, żeby okienko nie zmieniało wysokości między miesiącami
+	const weeks = $derived(Array.from({ length: 6 }, (_, i) => shiftDate(mondayOf(`${month}-01`), i * 7)));
 	const daysOf = (w: string) => Array.from({ length: 7 }, (_, i) => shiftDate(w, i));
 	const name = $derived(new Date(`${month}-15T12:00:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' }));
 	const letters = $derived(daysOf('2026-12-28').map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')));
 </script>
 
-<Sheet title={ui().t.pickWeek} {onClose}>
+<Sheet title={ui().t.pickWeek} {onClose} centered>
 	<div class="rh-row month">
 		<button class="rh-btn bare square" onclick={() => step(-1)} disabled={month <= first} aria-label={ui().t.prevMonth}><ChevronLeft size={20} /></button>
 		<p aria-live="polite">{name}</p>
