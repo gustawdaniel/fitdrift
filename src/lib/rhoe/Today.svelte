@@ -102,12 +102,20 @@
 	.bar { height: 11px; transform: skewX(-24deg); margin-top: 0.4rem; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
 	.bar i { display: block; height: 100%; background: var(--c); box-shadow: 0 0 12px var(--c); transition: width 0.6s; }
 	form { margin: 0; }
-	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 0 0 0 1px #ffffff38, inset 26px 0 30px -18px #ff142866; }
+	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
 	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą; skaner obok aparatu */
 	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
+	/* neon: sama linia ze ściętym rogiem, w środku przezroczysto; poświata jest na przycisku, bo clip-path by ją uciął */
+	.ways > .big:not(.main) { --l: 2.5px; position: relative; background: none; color: #ff8f99; clip-path: none; filter: drop-shadow(0 0 3px #ff2a3cb3) drop-shadow(0 0 11px #ff2a3c80); }
+	.ways > .big:not(.main)::before {
+		content: ''; position: absolute; inset: 0; background: #ff4454; pointer-events: none;
+		clip-path: polygon(evenodd, 0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 0,
+			var(--l) var(--l), calc(100% - var(--l)) var(--l), calc(100% - var(--l)) calc(100% - 8px - 0.41 * var(--l)), calc(100% - 8px - 0.41 * var(--l)) calc(100% - var(--l)), var(--l) calc(100% - var(--l)), var(--l) var(--l));
+	}
+	.ways > .big:not(.main):active { color: #ffc2c8; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
 	.ways > :is(textarea, .listening) { grid-column: span 2; }
