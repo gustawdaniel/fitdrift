@@ -119,6 +119,7 @@ export function toFood(p: OffProduct, grams?: number): { food: FoodEstimate; per
 			carbs_g: scale(p.per100.carbs),
 			nutrients: scaleNutrients(p.per100.nutrients, q / 100),
 			note: p.brands ? `Marka: ${p.brands}` : null,
+			...(p.code ? { ref: { source: 'off' as const, id: p.code } } : {}),
 			portions: [
 				...(p.serving_grams ? [{ label: 'porcja', grams: p.serving_grams }] : []),
 				...(p.package_grams && p.package_grams !== p.serving_grams

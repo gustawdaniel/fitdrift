@@ -12,6 +12,7 @@
 	import Wheat from '@lucide/svelte/icons/wheat';
 	import Droplet from '@lucide/svelte/icons/droplet';
 	import Clock from '@lucide/svelte/icons/clock';
+	import IngredientEditor from '../rhoe/IngredientEditor.svelte';
 	import NutrientPanel from './NutrientPanel.svelte';
 	import { pickNutrients } from '../nutrients';
 
@@ -176,13 +177,10 @@
 
 	<NutrientPanel values={nutrients} carbs={entry.carbs} fat={entry.fat} />
 
-	{#if meta.items?.length}
-		<ul class="items">
-			{#each meta.items as it, i (i)}
-				<li><span>{it.name}</span><span class="muted">{fmt(it.grams)} g</span><span class="num">{fmt(it.calories)}</span></li>
-			{/each}
-		</ul>
-	{/if}
+	<details class="fix">
+		<summary>{meta.items?.length ? `Składniki (${meta.items.length})` : 'Popraw wpis'}</summary>
+		<IngredientEditor {entry} {onChanged} />
+	</details>
 	{#if meta.note}<p class="muted">{meta.note}</p>{/if}
 
 	<div class="actions">
@@ -235,11 +233,7 @@
 	.ring strong { font-size: 0.75rem; font-variant-numeric: tabular-nums; color: var(--text-2); }
 
 
-	.items { list-style: none; margin: 0; padding: 0; font-size: 0.85rem; }
-	.items li { display: flex; gap: 0.6rem; padding: 0.22rem 0; border-bottom: 1px dashed var(--grid); }
-	.items li:last-child { border-bottom: none; }
-	.items li span:first-child { flex: 1 1 auto; min-width: 0; }
-	.num { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: right; }
+	.fix summary { min-height: 2.5rem; display: flex; align-items: center; cursor: pointer; font-size: 0.88rem; color: var(--text-2); }
 	.muted { color: var(--text-3); font-size: 0.82rem; margin: 0; }
 
 	.actions { display: flex; align-items: center; gap: 0.5rem; }

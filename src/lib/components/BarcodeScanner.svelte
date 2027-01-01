@@ -10,10 +10,15 @@
 	let error = $state('');
 	let ready = $state(false);
 	let controls: { stop: () => void } | null = null;
+	// kod bywa odczytany, a okno zamknięte, zanim decodeFromConstraints odda sterowanie kamerą
+	let done = false;
 
 	onMount(() => {
 		start();
-		return () => controls?.stop();
+		return () => {
+			done = true;
+			controls?.stop();
+		};
 	});
 
 	async function start() {
@@ -25,13 +30,15 @@
 				{ video: { facingMode: { ideal: 'environment' } }, audio: false },
 				videoEl,
 				(result) => {
-					if (result) {
+					if (result && !done) {
+						done = true;
 						const code = result.getText();
 						controls?.stop();
 						onScan(code);
 					}
 				}
 			);
+			if (done) controls.stop();
 			ready = true;
 		} catch (e) {
 			error = e instanceof Error ? e.message : String(e);

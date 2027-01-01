@@ -1,5 +1,6 @@
 import { NUTRIENT_KEYS, NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import type { FoodEstimate, FoodItem } from '../types';
+import { estimateError } from '../uncertainty';
 import { env } from './env';
 import { log } from './log';
 
@@ -17,11 +18,14 @@ const RULES = `Zasady:
 - Jeśli widać opakowanie lub etykietę z wartościami odżywczymi, użyj ich zamiast szacunku.
 - Nazwy po polsku, krótkie (np. "Pierś z kurczaka, grillowana").
 - nutrients: dla CAŁEGO posiłku podaj cukry proste, błonnik, kwasy tłuszczowe nasycone, jedno- i wielonienasycone (g), sód, potas, wapń, magnez, żelazo, cynk, witaminę C (mg) oraz witaminy D i B12 (µg) — typowe wartości z tabel składu żywności; sól ze smażenia i przypraw licz do sodu.
+- weighed: true tylko wtedy, gdy ilość TEGO składnika podał użytkownik w g, ml albo w opakowaniach o znanej masie lub widać ją na wadze kuchennej. Sztuki, łyżki, „porcja” i Twój szacunek to false.
 - confidence: "high" gdy składniki i porcje są jednoznaczne, "medium" przy typowym daniu z niepewną porcją, "low" gdy zdjęcie jest niewyraźne lub danie nie do rozpoznania.`;
 
 const TEXT_PROMPT = `Oszacuj wartości odżywcze posiłku opisanego przez użytkownika. Gdy ilość nie jest podana, przyjmij typową porcję (np. 1 jabłko ≈ 180 g, 1 kromka chleba ≈ 35 g).\n${RULES}`;
 
 const PHOTO_PROMPT = `Na zdjęciu jest posiłek. Rozpoznaj wszystko, co jest na talerzu/w naczyniu. Wielkość porcji oszacuj z kontekstu: średnica talerza ~26 cm, łyżka ~15 cm, widelec ~19 cm, szklanka ~250 ml; porównaj objętość jedzenia z tymi przedmiotami.\n${RULES}`;
+
+const AUDIO_PROMPT = `Użytkownik mówi na nagraniu, co zjadł (po polsku lub angielsku). Oszacuj wartości odżywcze tego, co wymienił. Gdy ilość nie pada, przyjmij typową porcję. Nie dodawaj niczego, czego nie powiedział.\n${RULES}`;
 
 const ITEM = {
 	type: 'OBJECT',
@@ -31,7 +35,8 @@ const ITEM = {
 		calories: { type: 'NUMBER' },
 		protein_g: { type: 'NUMBER' },
 		fat_g: { type: 'NUMBER' },
-		carbs_g: { type: 'NUMBER' }
+		carbs_g: { type: 'NUMBER' },
+		weighed: { type: 'BOOLEAN' }
 	},
 	required: ['name', 'grams', 'calories', 'protein_g', 'fat_g', 'carbs_g']
 };
@@ -52,6 +57,7 @@ const SCHEMA = {
 	required: ['dish', 'items', 'confidence']
 };
 
+/** Zdjęcie albo nagranie głosu (audio/wav). */
 export interface FoodImage {
 	data: string; // base64 bez prefiksu data:
 	mimeType: string;
@@ -77,7 +83,7 @@ interface GeminiResponse {
 }
 
 /** generateContent z timeoutem i jednym retry na błąd przejściowy (429/5xx/timeout). */
-async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
+export async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
 	const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 	for (let attempt = 1; ; attempt++) {
 		const start = performance.now();
@@ -129,10 +135,12 @@ export class NoFoodError extends Error {}
 export async function estimateFood(text: string, image?: FoodImage): Promise<FoodEstimate> {
 	if (!GEMINI_API_KEY) throw new Error('Brak GEMINI_API_KEY w .env');
 
+	const isAudio = !!image?.mimeType.startsWith('audio/');
+	const MEDIA_PROMPT = isAudio ? AUDIO_PROMPT : PHOTO_PROMPT;
 	const parts: Array<Record<string, unknown>> = image
 		? [
 				{ inline_data: { mime_type: image.mimeType, data: image.data } },
-				{ text: text ? `${PHOTO_PROMPT}\n\nDopisek użytkownika (ma pierwszeństwo przed tym, co widać): ${text}` : PHOTO_PROMPT }
+				{ text: text ? `${MEDIA_PROMPT}\n\nDopisek użytkownika (ma pierwszeństwo): ${text}` : MEDIA_PROMPT }
 			]
 		: [{ text: `${TEXT_PROMPT}\n\nOpis: ${text}` }];
 	const generationConfig: Record<string, unknown> = {
@@ -147,7 +155,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		generationConfig
 	};
 
-	const mode = image ? 'photo' : 'text';
+	const mode = isAudio ? 'voice' : image ? 'photo' : 'text';
 	const ctx = {
 		source: 'gemini',
 		mode,
@@ -182,6 +190,9 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 	}
 
 	const n = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
+	const confidence = p.confidence === 'high' || p.confidence === 'low' ? p.confidence : 'medium';
+	// w samym opisie bez żadnej liczby nikt niczego nie zważył, cokolwiek twierdzi model
+	const mayWeigh = !!image || /\d/.test(text);
 	const items: FoodItem[] = (Array.isArray(p.items) ? p.items : [])
 		.map((it: Record<string, unknown>) => ({
 			name: typeof it.name === 'string' ? it.name : 'Składnik',
@@ -189,17 +200,17 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 			calories: n(it.calories) ?? 0,
 			protein_g: n(it.protein_g) ?? 0,
 			fat_g: n(it.fat_g) ?? 0,
-			carbs_g: n(it.carbs_g) ?? 0
+			carbs_g: n(it.carbs_g) ?? 0,
+			error: estimateError(mode === 'photo' ? 'photo' : 'text', confidence, mayWeigh && it.weighed === true)
 		}))
 		.filter((it: FoodItem) => it.grams > 0 || it.calories > 0);
 
 	if (items.length === 0) {
 		log('warn', 'gemini_no_items', { ...ctx, ms: ms(), raw: raw.slice(0, 500) });
-		throw new NoFoodError(image ? 'Nie rozpoznano jedzenia na zdjęciu — spróbuj z bliska albo dopisz opis' : 'Nie udało się oszacować posiłku');
+		throw new NoFoodError(isAudio ? 'Nie usłyszano nazwy jedzenia — nagraj jeszcze raz albo wpisz opis' : image ? 'Nie rozpoznano jedzenia na zdjęciu — spróbuj z bliska albo dopisz opis' : 'Nie udało się oszacować posiłku');
 	}
 
-	const sum = (k: keyof Omit<FoodItem, 'name'>) => Math.round(items.reduce((s, it) => s + it[k], 0) * 10) / 10;
-	const confidence = p.confidence === 'high' || p.confidence === 'low' ? p.confidence : 'medium';
+	const sum = (k: keyof Omit<FoodItem, 'name' | 'error'>) => Math.round(items.reduce((s, it) => s + it[k], 0) * 10) / 10;
 	const usage = data?.usageMetadata ?? {};
 	log('info', 'gemini_ok', {
 		...ctx,
