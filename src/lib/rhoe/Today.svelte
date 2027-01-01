@@ -6,9 +6,7 @@
 	import { energyError } from '../uncertainty';
 	import { shrinkPhoto } from './capture';
 	import EnergyDial from './EnergyDial.svelte';
-	import EntryRow from './EntryRow.svelte';
 	import LogSheet from './LogSheet.svelte';
-	import MealSheet from './MealSheet.svelte';
 	import { clock, useUi } from './msgs';
 	import VoiceButton from './VoiceButton.svelte';
 	import type { Media } from './capture';
@@ -26,10 +24,7 @@
 	let text = $state('');
 	let recording = $state(false);
 	const typed = $derived(text.trim());
-	let openId = $state<number | null>(null);
 	let camera: HTMLInputElement;
-	const opened = $derived(data.entries.find((e) => e.id === openId) ?? null);
-	const latest = $derived(data.entries.at(-1) ?? null);
 	const sum = (k: 'calories' | 'protein' | 'carbs' | 'fat') => data.entries.reduce((s, e) => s + (e[k] ?? 0), 0);
 	const kcal = $derived(sum('calories'));
 	const target = $derived(data.settings.budget_kcal);
@@ -85,14 +80,12 @@
 			</div>
 		</form>
 		<PendingList />
-		{#if latest}<div class="latest"><EntryRow entry={latest} onOpen={(e) => (openId = e.id)} /></div>
-		{:else if !queue.open.length && !queue.outgoing.length}<p class="rh-text none">{ui().t.nothingYet}</p>{/if}
+		{#if !data.entries.length && !queue.open.length && !queue.outgoing.length}<p class="rh-text none">{ui().t.nothingYet}</p>{/if}
 	</section>
 	<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
 </main>
 
 {#if logging}<LogSheet day={data.today} today={data.today} scan={logging === 'scan'} onClose={() => (logging = null)} onCamera={() => camera.click()} />{/if}
-{#if opened}<MealSheet entry={opened} today={data.today} onClose={() => (openId = null)} />{/if}
 
 <style>
 	.brand { justify-content: center; }
@@ -100,7 +93,7 @@
 	h1 :global(svg) { color: var(--kcal); filter: drop-shadow(0 0 7px var(--kcal)); }
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
 	.dial { flex: 1 1 0; min-height: 270px; margin: 1.4rem 0; }
-	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }
+	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem; }
 	.macros { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.6rem; padding: 0; }
 	.macros li { display: flex; flex-direction: column; gap: 0.3rem; }
 	.what { color: var(--c); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
@@ -122,16 +115,14 @@
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
 	.big { padding: 0 0.6rem; font-size: 1rem; line-height: 1.2; }
-	.latest { margin-top: 0.9rem; }
 	.none { padding: 0.9rem 0 0.5rem; }
-	/* niższe telefony: ostatni posiłek ma się zmieścić nad zakładkami */
+	/* niższe telefony: cały panel ma się zmieścić nad zakładkami */
 	@media (max-height: 760px) {
 		.dial { min-height: 242px; margin: 1.1rem 0; }
-		.panel { padding: 1.1rem 1.1rem 0.3rem; }
+		.panel { padding: 1.1rem; }
 		.macros { margin-bottom: 1.25rem; }
 		.ways { grid-template-columns: minmax(0, 1fr) 56px 56px; grid-auto-rows: 56px; gap: 0.65rem; }
 		.ways textarea::placeholder { line-height: 2.5rem; }
-		.latest { margin-top: 0.45rem; }
 	}
 	@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
