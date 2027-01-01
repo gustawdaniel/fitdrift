@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { getSettings, isDate, LANGS, REVIEW_LEVELS, setSetting, THEMES, type Lang, type NumericSetting, type ReviewLevel, type Theme } from '../../../lib/server/db';
+import { getSettings, isDate, LANGS, setSetting, THEMES, type Lang, type NumericSetting, type Theme } from '../../../lib/server/db';
 
 const RANGES: Record<NumericSetting, { min: number; max: number; nullable: boolean; label: string }> = {
 	budget_kcal: { min: 800, max: 6000, nullable: false, label: 'Limit kcal' },
@@ -44,10 +44,6 @@ export async function POST({ request, locals }) {
 	if ('lang' in body) {
 		if (!LANGS.includes(body.lang as Lang)) return json({ error: `Język: ${LANGS.join(', ')}.` }, { status: 400 });
 		setSetting(uid, 'lang', body.lang as Lang);
-	}
-	if ('review' in body) {
-		if (!REVIEW_LEVELS.includes(body.review as ReviewLevel)) return json({ error: `Sprawdzanie: ${REVIEW_LEVELS.join(', ')}.` }, { status: 400 });
-		setSetting(uid, 'review', body.review as ReviewLevel);
 	}
 	if ('birth_date' in body) {
 		if (!isDate(body.birth_date)) return json({ error: 'Data urodzenia: RRRR-MM-DD.' }, { status: 400 });

@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import Check from '@lucide/svelte/icons/check';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Trash from '@lucide/svelte/icons/trash';
-	import { parseMeta, type MealOp } from '../meal';
+	import type { MealOp } from '../meal';
 	import { NUTRIENTS } from '../nutrients';
 	import type { FoodLog } from '../types';
 	import { ApiError, call } from './api';
@@ -14,7 +13,6 @@
 
 	let { entry, today, onClose }: { entry: FoodLog; today: string; onClose: () => void } = $props();
 	const ui = useUi();
-	const meta = $derived(parseMeta(entry.meta));
 	const nutrients = $derived(NUTRIENTS.filter((n) => entry[n.key] != null));
 	let busy = $state(false);
 	let error = $state('');
@@ -67,9 +65,6 @@
 		<input class="rh-field rh-num" type="date" value={entry.date} max={today} required disabled={busy} onchange={(e) => e.currentTarget.value && e.currentTarget.value !== entry.date && patch([{ op: 'set_date', date: e.currentTarget.value }])} aria-label={ui().t.day} />
 	</div>
 	{#if error}<p class="rh-text error" role="alert">{error}</p>{/if}
-	{#if meta.review}
-		<div class="review"><p class="rh-text">{meta.note ?? ui().t.toReview}</p><button class="rh-btn" disabled={busy} onclick={() => patch([{ op: 'verify' }])}><Check size={18} />{ui().t.looksRight}</button></div>
-	{/if}
 	{#key entry.id}<IngredientEditor {entry} onChanged={() => invalidateAll()} />{/key}
 	{#if nutrients.length}
 		<details>
@@ -87,8 +82,6 @@
 	.when { margin-bottom: 0.7rem; }
 	.when input { font-family: var(--ui); font-size: 0.95rem; }
 	.error { color: var(--bad-text); margin-bottom: 0.6rem; }
-	.review { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 0.7rem; }
-	.review .rh-btn { flex: none; }
 	details { margin-top: 0.6rem; }
 	summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-2); font-size: 0.95rem; }
 	summary::before { content: '+'; width: 1.2rem; color: var(--text-3); }

@@ -386,8 +386,6 @@ export interface FoodLogMeta {
 	brand?: string | null;
 	/** wpis przyjęty „w tle” (auto-akcept ze zdjęcia) — bez potwierdzenia przez użytkownika */
 	auto?: boolean;
-	/** niepewny szacunek czeka na spojrzenie użytkownika (i tak liczy się do dnia) */
-	review?: boolean;
 	/** użytkownik potwierdził cały wpis */
 	verified?: boolean;
 }
@@ -601,15 +599,10 @@ export interface Settings {
 	theme: Theme;
 	/** Język nowych widoków. */
 	lang: Lang;
-	/** Które szacunki zapisane w tle oznaczać do sprawdzenia. */
-	review: ReviewLevel;
 }
 
 export const LANGS = ['pl', 'en'] as const;
 export type Lang = (typeof LANGS)[number];
-/** never = przyjmuj wszystko, low = tylko niepewne, medium = niepewne i średnie, always = każdy */
-export const REVIEW_LEVELS = ['never', 'low', 'medium', 'always'] as const;
-export type ReviewLevel = (typeof REVIEW_LEVELS)[number];
 export const THEMES = ['default', 'pink', 'rhoe'] as const;
 export type Theme = (typeof THEMES)[number];
 
@@ -633,8 +626,7 @@ export function getSettings(userId: number): Settings {
 		birth_date: m.get('birth_date') ?? null,
 		height_cm: num(m.get('height_cm')) ?? 175,
 		theme: (THEMES as readonly string[]).includes(m.get('theme') ?? '') ? (m.get('theme') as Theme) : 'default',
-		lang: m.get('lang') === 'en' ? 'en' : 'pl',
-		review: (REVIEW_LEVELS as readonly string[]).includes(m.get('review') ?? '') ? (m.get('review') as ReviewLevel) : 'low'
+		lang: m.get('lang') === 'en' ? 'en' : 'pl'
 	};
 }
 

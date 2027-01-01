@@ -242,7 +242,7 @@
 		<button class="primary add" onclick={save} disabled={busy}><Check size={18} strokeWidth={2.5} />Zapisz</button>
 	</div>
 
-	<LoggingCard review={data.settings.review} lang={data.settings.lang} preferences={data.preferences} theme={data.theme} />
+	<LoggingCard lang={data.settings.lang} preferences={data.preferences} theme={data.theme} />
 
 	<AgentCard
 		tokens={data.tokens}

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { entryState, parseMeta } from '../meal';
+	import { entryState } from '../meal';
 	import type { FoodLog } from '../types';
 	import { useUi } from './msgs';
 
 	let { entry, onOpen }: { entry: FoodLog; onOpen: (e: FoodLog) => void } = $props();
 	const ui = useUi();
-	const status = $derived(parseMeta(entry.meta).review ? 'review' : entryState(entry));
+	const status = $derived(entryState(entry));
 </script>
 
 <button class="row" onclick={() => onOpen(entry)}>
@@ -21,6 +21,6 @@
 	.text { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 	small { display: block; margin-top: 0.1rem; font-size: 0.82rem; color: var(--text-3); }
 	.verified { color: var(--text-1); }
-	.review, .incomplete { color: var(--carbs); }
+	.incomplete { color: var(--carbs); }
 	.kcal { font-size: 1rem; }
 </style>

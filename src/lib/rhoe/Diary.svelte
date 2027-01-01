@@ -26,7 +26,6 @@
 		/** dni z wpisami, od najstarszego */
 		logged: string[];
 		settings: { budget_kcal: number; protein_min_g: number | null; carbs_max_g: number | null; fat_max_g: number | null };
-		review: FoodLog[];
 	}
 	let { data }: { data: Data } = $props();
 	const ui = useUi();
@@ -45,7 +44,7 @@
 		chosen = null;
 		if (to && to !== data.monday) setTimeout(() => void goto(`/diary?w=${to}`), 0);
 	}
-	const opened = $derived(data.days.flatMap((d) => d.entries).find((e) => e.id === openId) ?? data.review.find((e) => e.id === openId) ?? null);
+	const opened = $derived(data.days.flatMap((d) => d.entries).find((e) => e.id === openId) ?? null);
 	const total = (es: FoodLog[], k: 'calories' | 'protein' | 'carbs' | 'fat') => es.reduce((s, e) => s + (e[k] ?? 0), 0);
 	const targets = $derived({ kcal: data.settings.budget_kcal, protein: data.settings.protein_min_g, carbs: data.settings.carbs_max_g, fat: data.settings.fat_max_g });
 	const summary = $derived(
@@ -77,12 +76,6 @@
 	<div class="rh-pane panel" class:alone={!summary}>
 		{#if summary}<WeekSummary {summary} />{/if}
 		{#if queue.open.length || queue.outgoing.length}<section class="block"><PendingList /></section>{/if}
-		{#if data.review.length}
-			<details class="block">
-				<summary>{data.review.length} {ui().t.toReview}</summary>
-				<ul class="rh-list">{#each data.review as e (e.id)}<li><EntryRow entry={e} onOpen={(x) => (openId = x.id)} /></li>{/each}</ul>
-			</details>
-		{/if}
 
 		{#each data.days as d (d.date)}
 			<section class="day" aria-label={ui().day(d.date, data.today)}>
@@ -116,7 +109,6 @@
 	.head p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
 	.head .rh-btn { margin-right: -0.7rem; }
 	.none { padding: 0.8rem 0; }
-	summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; color: var(--text-3); font-size: 0.88rem; }
 	h2 a { display: block; line-height: 44px; color: inherit; text-decoration: none; }
 	h2 a::first-letter { text-transform: uppercase; }
 	.more { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text-2); font-size: 0.9rem; text-decoration: none; }

@@ -7,7 +7,6 @@ import { once } from './idempotency';
 import { handleRpc } from './mcp';
 import { copyMeal, createMeal, getEntry, MealConflict, MealNotFound, patchMeal, restoreMeal, undoMeal, usualMeals } from './meals';
 import { deletePreference, listPreferences, renamePreference, withPreferences } from './preferences';
-import { needsReview } from './review';
 
 const UID = 1;
 const DAY = '2026-12-30';
@@ -26,7 +25,6 @@ const SANDWICH = {
 		source: 'photo' as const,
 		confidence: 'medium',
 		auto: true,
-		review: true,
 		photo_key: 'x/u1-a.jpg',
 		items: [
 			{ name: 'Chleb żytni', grams: 80, calories: 200, protein_g: 6, fat_g: 1.2, carbs_g: 38 },
@@ -145,7 +143,6 @@ describe('składniki posiłku', () => {
 		expect(entryState(getEntry(UID, id))).toBe('estimated');
 		const { entry } = patchMeal(UID, id, [{ op: 'verify' }]);
 		expect(entryState(entry)).toBe('verified');
-		expect(JSON.parse(entry.meta!)).not.toHaveProperty('review');
 		for (const k of ['calories', 'protein', 'fat', 'carbs', 'quantity', ...NUTRIENT_KEYS] as const) expect(entry[k]).toBe(k === 'quantity' ? 170 : ({ calories: 482, protein: 19.3, fat: 27.6, carbs: 38.9, sodium: 900, fiber: 3, sat_fat: 11 } as Record<string, number>)[k] ?? null);
 	});
 
@@ -165,11 +162,10 @@ describe('usuwanie, kopiowanie, powtórki', () => {
 		expect(() => restoreMeal(UID, id)).toThrow(MealNotFound);
 	});
 
-	it('kopia ma te same wartości, bez zdjęcia i znacznika sprawdzenia', () => {
+	it('kopia ma te same wartości, bez zdjęcia', () => {
 		const e = copyMeal(UID, add(), '2026-12-31', '13:00');
 		expect(e).toMatchObject({ date: '2026-12-31', eaten_time: '13:00', calories: 482, sodium: 900 });
 		expect(JSON.parse(e.meta!)).not.toHaveProperty('photo_key');
-		expect(JSON.parse(e.meta!)).not.toHaveProperty('review');
 	});
 
 	it('ten sam klucz zapisuje raz, a nieudany zapis nie zajmuje klucza', () => {
@@ -211,13 +207,6 @@ describe('kolejka', () => {
 		expect(retryPendingMeal(2, id)).toBe(false);
 		expect(retryPendingMeal(UID, id, 'zupa pomidorowa')).toBe(true);
 		expect(claimPendingMeal()).toMatchObject({ id, text: 'zupa pomidorowa', eaten_time: '12:30' });
-	});
-
-	it('próg sprawdzania', () => {
-		expect(['high', 'medium', 'low'].map((c) => needsReview('low', c))).toEqual([false, false, true]);
-		expect(['high', 'medium', 'low'].map((c) => needsReview('medium', c))).toEqual([false, true, true]);
-		expect(needsReview('never', 'low')).toBe(false);
-		expect(needsReview('always', 'high')).toBe(true);
 	});
 });
 

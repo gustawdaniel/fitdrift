@@ -196,7 +196,6 @@ export interface EntryMeta {
 	portion?: { label: string; grams: number };
 	items?: Partial<MealItem>[];
 	auto?: boolean;
-	review?: boolean;
 	verified?: boolean;
 	photo_key?: string | null;
 	[key: string]: unknown;

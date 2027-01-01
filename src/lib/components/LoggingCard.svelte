@@ -4,20 +4,14 @@
 	import X from '@lucide/svelte/icons/x';
 	import { call } from '../rhoe/api';
 
-	/** Automatyczne przyjmowanie szacunków, język nowych widoków i zapamiętane produkty. */
+	/** Język nowych widoków i zapamiętane produkty. */
 	interface Preference {
 		id: number;
 		phrase: string;
 		product: { name: string; brand?: string | null };
 	}
-	let { review, lang, preferences, theme }: { review: string; lang: string; preferences: Preference[]; theme: string } = $props();
+	let { lang, preferences, theme }: { lang: string; preferences: Preference[]; theme: string } = $props();
 	let error = $state('');
-	const LEVELS = [
-		['never', 'Przyjmuj wszystkie'],
-		['low', 'Oznacz niepewne'],
-		['medium', 'Oznacz niepewne i średnio pewne'],
-		['always', 'Oznacz każdy']
-	];
 	async function run(send: () => Promise<unknown>) {
 		error = '';
 		try {
@@ -29,14 +23,9 @@
 	}
 </script>
 
+{#if theme === 'rhoe' || preferences.length || error}
 <section class="card">
 	<h2 class="card-title"><Sparkles size={17} />Zapisywanie posiłków</h2>
-	<label class="field">
-		<span>Szacunki AI ze zdjęć, opisów i nagrań</span>
-		<select value={review} onchange={(e) => { const v = e.currentTarget.value; void run(() => call('/api/settings', 'POST', { review: v })); }}>
-			{#each LEVELS as [v, label] (v)}<option value={v}>{label}</option>{/each}
-		</select>
-	</label>
 	{#if theme === 'rhoe'}
 		<label class="field">
 			<span>Język / Language</span>
@@ -60,6 +49,7 @@
 	{/if}
 	{#if error}<p class="bad" role="alert">{error}</p>{/if}
 </section>
+{/if}
 
 <style>
 	.field { display: flex; flex-direction: column; gap: 0.3rem; margin-bottom: 0.8rem; font-size: 0.85rem; color: var(--text-3); }

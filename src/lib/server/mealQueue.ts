@@ -1,7 +1,6 @@
 import { estimateFood, NoFoodError, withNutrients } from './gemini';
-import { db, getSettings, insertFoodLog, claimPendingMeal, finishPendingMeal, failPendingMeal, requeueStale, prunePendingMeals } from './db';
+import { db, insertFoodLog, claimPendingMeal, finishPendingMeal, failPendingMeal, requeueStale, prunePendingMeals } from './db';
 import { uploadPhoto } from './s3';
-import { needsReview } from './review';
 import { withPreferences } from './preferences';
 import { log } from './log';
 
@@ -58,8 +57,7 @@ async function processOne(): Promise<boolean> {
 						items: food.items,
 						note: food.note,
 						confidence: food.confidence,
-						photo_key: photoKey ?? undefined,
-						review: needsReview(getSettings(job.user_id).review, food.confidence) || undefined
+						photo_key: photoKey ?? undefined
 					},
 					nutrients: food.nutrients,
 					// pozycje sprzed kolumny eaten_time: jak dotąd, godzina zapisu

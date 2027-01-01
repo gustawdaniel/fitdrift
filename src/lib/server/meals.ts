@@ -75,7 +75,6 @@ export function patchMeal(userId: number, id: number, ops: MealOp[], opts: { tag
 	let row: Record<string, unknown>;
 	if (ops.every((o) => PLACE.has(o.op))) row = { ...entry, name: after.name, date: after.date, eaten_time: after.eaten_time };
 	else {
-		delete meta.review;
 		if (after.items.length !== 1) delete meta.portion;
 		else if (after.items[0].portion) meta.portion = after.items[0].portion;
 		else delete meta.portion;
@@ -149,10 +148,10 @@ export function createMeal(userId: number, m: { name?: string; items: MealItem[]
 	return getEntry(userId, id);
 }
 
-/** Kopia wpisu na inny dzień lub godzinę. Zdjęcie i znacznik sprawdzenia zostają przy oryginale. */
+/** Kopia wpisu na inny dzień lub godzinę. Zdjęcie zostaje przy oryginale. */
 export function copyMeal(userId: number, id: number, date: string, eaten_time: string | null | undefined): Entry {
 	const src = getEntry(userId, id);
-	const { photo_key: _photo, review: _review, auto: _auto, ...meta } = parseMeta(src.meta);
+	const { photo_key: _photo, auto: _auto, ...meta } = parseMeta(src.meta);
 	const res = insertFoodLog(
 		userId,
 		{
