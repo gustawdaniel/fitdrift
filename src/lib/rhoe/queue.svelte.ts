@@ -27,6 +27,8 @@ class Queue {
 	server = $state<ServerPending[]>([]);
 	sending = $state(false);
 	toast = $state<Toast | null>(null);
+	/** jak długo widać obecny komunikat, w ms */
+	toastFor = $state(0);
 	/** rośnie, gdy w dzienniku przybył posiłek — tarcza wtedy rozbłyska */
 	absorbed = $state(0);
 	open = $derived(this.server.filter((p) => p.status !== 'done'));
@@ -55,7 +57,8 @@ class Queue {
 	say(toast: Toast) {
 		clearTimeout(this.#toastTimer);
 		this.toast = toast;
-		this.#toastTimer = setTimeout(() => (this.toast = null), toast.undo ? 8000 : 4000);
+		this.toastFor = toast.undo ? 8000 : 4000;
+		this.#toastTimer = setTimeout(() => (this.toast = null), this.toastFor);
 	}
 
 	/** Zwraca false, gdy telefon nie pozwolił zapisać lokalnie (tryb prywatny, brak miejsca). */
