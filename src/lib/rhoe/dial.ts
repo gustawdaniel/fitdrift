@@ -13,7 +13,7 @@ export interface Dial {
 	destroy: () => void;
 }
 /** Promienie w jednostkach koła (1 = zewnętrzny brzeg wykresu); te same liczby ma podziałka w SVG. */
-export const HUB = 0.53;
+export const HUB = 0.65;
 export const FACE = 1.34;
 
 const IDLE_MS = 60_000;

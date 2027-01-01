@@ -4,7 +4,8 @@
 	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import { DAY_PARTS, WEEKDAYS, type DayPart, type WeekdayPatterns } from '../patterns';
 
-	let { patterns }: { patterns: WeekdayPatterns } = $props();
+	/** `more`: nagłówek, pod którym chowa się długi opis metody; bez niego opis jest widoczny od razu. */
+	let { patterns, more }: { patterns: WeekdayPatterns; more?: string } = $props();
 
 	/** Skróty nagłówków na wąskim ekranie (pełna nazwa zostaje dla czytników ekranu). */
 	const SHORT: Record<DayPart, string> = {
@@ -211,7 +212,7 @@
 		{/if}
 	</div>
 
-	<p class="note">
+	{#snippet note()}<p class="note">
 		{#if hasMap}
 			Mapa: średnie kcal w porach dnia z {days(tod.days)} od {plDate(tod.from)}. „Cały dzień”: wszystkie dni z
 			wpisami od {plDate(patterns.window.from)} do {plDate(patterns.window.to)}, więc liczby się nie sumują.
@@ -228,7 +229,8 @@
 		{patterns.thresholds.min_consistent_pct}% dni danego dnia tygodnia i wyraźnej względem zwykłego rozrzutu.
 		Pokazujemy wszystkie wnioski o całych dniach i najwyżej {patterns.thresholds.max_part_conclusions} najsilniejsze
 		wnioski o porach dnia.
-	</p>
+	</p>{/snippet}
+	{#if more}<details><summary>{more}</summary>{@render note()}</details>{:else}{@render note()}{/if}
 </div>
 
 <style>
@@ -292,6 +294,7 @@
 	.sw.none { background: transparent; color: var(--text-3); border-color: var(--border); font-weight: 400; }
 	.sw.few { background: transparent; border-style: dashed; border-color: var(--text-2); min-width: 1.6rem; }
 
+	summary { padding: 0.8rem 0; color: var(--text-2); cursor: pointer; }
 	.note { margin: 0.7rem 0 0; font-size: 0.75rem; color: var(--text-3); line-height: 1.45; }
 
 	@container (max-width: 30rem) {

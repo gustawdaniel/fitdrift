@@ -5,7 +5,8 @@
 	import { useUi } from './msgs';
 
 	/**
-	 * Koło = dzienny cel. Kolorowe części to zjedzona energia z białka, węgli i tłuszczu, ciemna to, co zostało.
+	 * Całe koło to 3000 kcal (więcej, gdy cel jest wyższy), a kreska „cel” pokazuje dzienny cel.
+	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
 	let { kcal, target, protein, carbs, fat, absorbed }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number } = $props();
@@ -13,7 +14,8 @@
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
 
-	const filled = $derived(target > 0 ? Math.min(1, kcal / target) : 0);
+	const scale = $derived(target > 2900 ? Math.ceil((target * 1.15) / 500) * 500 : 3000);
+	const filled = $derived(Math.min(1, kcal / scale));
 	const slices = $derived.by((): Slices => {
 		const e = [protein * 4, carbs * 4, fat * 9];
 		const sum = e[0] + e[1] + e[2];
@@ -26,11 +28,13 @@
 	const Z = 100;
 	const V = (FACE + 0.06) * Z;
 	const at = (part: number, r: number) => [Math.sin(part * Math.PI * 2) * r * Z, -Math.cos(part * Math.PI * 2) * r * Z];
-	const ticks = $derived(Array.from({ length: Math.floor(target / 100) }, (_, i) => i * 100).map((k) => ({ k, part: k / target, big: k % 500 === 0 })));
-	// liczby przy samej górze weszłyby na ikonę
-	const labels = $derived(ticks.filter((t) => t.big && t.part > 0.05 && t.part < 0.94));
+	const ticks = $derived(Array.from({ length: scale / 100 }, (_, i) => (i + 1) * 100).map((k) => ({ k, part: k / scale, big: k % 500 === 0 })));
+	// liczba tuż obok celu weszłaby na jego podpis
+	const labels = $derived(ticks.filter((t) => t.big && Math.abs(t.k - target) >= 150));
 	const COLORS = ['var(--protein)', 'var(--carbs)', 'var(--fat)', 'var(--text-3)'];
 	const arcs = $derived(slices.map((v, i) => ({ v, from: slices.slice(0, i).reduce((a, b) => a + b, 0), color: COLORS[i] })).filter((a) => a.v > 0.001));
+	// poświata za tarczą: kolory zjedzonych części w ich miejscach, reszta czerwona jak obręcz
+	const glow = $derived(`conic-gradient(${[...arcs.map((a) => `${a.color} ${(a.from * 100 + 1).toFixed(1)}% ${((a.from + a.v) * 100 - 1).toFixed(1)}%`), `var(--neutral) ${Math.min(98, filled * 100 + 4).toFixed(1)}% 99%`].join(', ')})`);
 	const MID = ((1 + HUB) / 2) * Z;
 	const LEN = 2 * Math.PI * MID;
 
@@ -57,6 +61,8 @@
 
 <div class="space">
 	<div class="dial" role="img" aria-label={spoken}>
+		<div class="glow" style:background={glow}></div>
+		<div class="neon"></div>
 		<canvas bind:this={canvas} class:drawn={dial}></canvas>
 		<svg viewBox="{-V} {-V} {V * 2} {V * 2}" aria-hidden="true">
 			{#if !dial}
@@ -65,12 +71,16 @@
 				{#each arcs as a, i (i)}<circle r={MID} fill="none" stroke={a.color} stroke-width={(1 - HUB) * Z} stroke-dasharray="{a.v * LEN} {LEN}" transform="rotate({a.from * 360 - 90})" />{/each}
 			{/if}
 			{#each ticks as t (t.k)}
-				{#if t.k}<line x1={at(t.part, 1.045)[0]} y1={at(t.part, 1.045)[1]} x2={at(t.part, t.big ? 1.125 : 1.085)[0]} y2={at(t.part, t.big ? 1.125 : 1.085)[1]} class:big={t.big} class:on={t.part <= filled} />{/if}
+				<line x1={at(t.part, 1.045)[0]} y1={at(t.part, 1.045)[1]} x2={at(t.part, t.big ? 1.125 : 1.085)[0]} y2={at(t.part, t.big ? 1.125 : 1.085)[1]} class:big={t.big} class:on={t.part <= filled} />
 			{/each}
 			{#each labels as t (t.k)}<text x={at(t.part, 1.222)[0]} y={at(t.part, 1.222)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
+			{#if target > 0}
+				<line x1={at(target / scale, 1.02)[0]} y1={at(target / scale, 1.02)[1]} x2={at(target / scale, 1.14)[0]} y2={at(target / scale, 1.14)[1]} class="goal" />
+				<text x={at(target / scale, 1.222)[0]} y={at(target / scale, 1.222)[1]} class="goal">{ui().t.goal}</text>
+			{/if}
 		</svg>
-		<span class="full" class:on={filled >= 1}><Fuel size="100%" strokeWidth={1.6} /></span>
 		<div class="read rh-num" aria-hidden="true">
+			<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>
 			<strong>{ui().num(kcal)}</strong>
 			<span>/ {ui().num(target)} kcal</span>
 			<span class="left">{ui().num(Math.abs(left))} {left >= 0 ? ui().t.left : ui().t.over}</span>
@@ -81,6 +91,10 @@
 <style>
 	.space { width: 100%; height: 100%; display: grid; place-items: center; container-type: size; }
 	.dial { position: relative; width: min(100cqw, 100cqh, 440px); aspect-ratio: 1; container-type: inline-size; }
+	/* nieruchome warstwy pod płótnem: rysują się raz, więc nie grzeją telefonu */
+	.glow, .neon { position: absolute; inset: 2.2%; border-radius: 50%; }
+	.glow { filter: blur(26px) saturate(1.3); opacity: 0.6; }
+	.neon { box-shadow: 0 0 5px 1px #ff6a5ce6, 0 0 20px 3px #ff3b2f99, 0 0 60px 8px #ff2a1f4d; }
 	canvas, svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 	canvas { opacity: 0; transition: opacity 0.5s; }
 	canvas.drawn { opacity: 1; }
@@ -91,7 +105,9 @@
 	line.on { stroke: #fff3ee; }
 	text { fill: var(--text-3); font: 300 8.6px Oxanium, sans-serif; letter-spacing: 0; text-anchor: middle; dominant-baseline: central; }
 	text.on { fill: var(--text-1); }
-	.full { position: absolute; left: 50%; top: 3.9%; width: 5.4%; transform: translateX(-50%); color: var(--text-3); line-height: 0; }
+	line.goal { stroke: var(--text-1); stroke-width: 3.5; }
+	text.goal { fill: var(--text-1); font-size: 9.4px; }
+	.full { width: 1.5em; margin-bottom: 0.25em; color: var(--text-3); line-height: 0; }
 	.full.on { color: var(--kcal); }
 	.read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; font-size: max(11px, 3.5cqw); color: var(--text-2); }
 	/* pogrubione są tylko zjedzone kalorie */
