@@ -12,6 +12,8 @@
 	import Wheat from '@lucide/svelte/icons/wheat';
 	import Droplet from '@lucide/svelte/icons/droplet';
 	import Clock from '@lucide/svelte/icons/clock';
+	import Camera from '@lucide/svelte/icons/camera';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import NutrientPanel from './NutrientPanel.svelte';
 	import { pickNutrients } from '../nutrients';
 
@@ -41,6 +43,7 @@
 		confidence?: string;
 		portion?: { label: string; grams: number };
 		brand?: string | null;
+		photo_key?: string | null;
 	}
 	const meta = $derived.by((): Meta => {
 		try {
@@ -53,9 +56,16 @@
 	let qty = $state<number | null>(null);
 	let busy = $state(false);
 	let confirmDelete = $state(false);
+	let showPhoto = $state(false);
+	let photoError = $state('');
 
 	$effect(() => {
 		qty = entry.quantity;
+	});
+	$effect(() => {
+		void entry.id;
+		showPhoto = false;
+		photoError = '';
 	});
 
 	const fmt = (n: number | null | undefined, d = 0) =>
@@ -185,6 +195,34 @@
 	{/if}
 	{#if meta.note}<p class="muted">{meta.note}</p>{/if}
 
+	{#if meta.photo_key}
+		<div class="photo-box">
+			<button
+				type="button"
+				class="photo-toggle"
+				aria-expanded={showPhoto}
+				onclick={() => {
+					showPhoto = !showPhoto;
+					photoError = '';
+				}}
+			>
+				{#if showPhoto}<EyeOff size={15} />Ukryj zdjęcie{:else}<Camera size={15} />Pokaż zdjęcie{/if}
+			</button>
+			{#if showPhoto}
+				{#if photoError}
+					<p class="muted">{photoError}</p>
+				{:else}
+					<img
+						class="meal-photo"
+						src="/api/meals/{entry.id}/photo"
+						alt="Zdjęcie posiłku: {entry.name}"
+						onerror={() => (photoError = 'Nie udało się załadować zdjęcia.')}
+					/>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+
 	<div class="actions">
 		{#if entry.quantity != null && entry.quantity > 0}
 			<div class="stepper" title="Ilość ({unitLabel})">
@@ -241,6 +279,10 @@
 	.items li span:first-child { flex: 1 1 auto; min-width: 0; }
 	.num { font-variant-numeric: tabular-nums; min-width: 3rem; text-align: right; }
 	.muted { color: var(--text-3); font-size: 0.82rem; margin: 0; }
+	.photo-box { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+	.photo-toggle { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.4rem 0.75rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-size: 0.82rem; cursor: pointer; }
+	.photo-toggle:hover { background: var(--border); color: var(--text-1); }
+	.meal-photo { display: block; width: 100%; max-height: 22rem; object-fit: contain; border-radius: 12px; background: var(--bg); }
 
 	.actions { display: flex; align-items: center; gap: 0.5rem; }
 	.stepper { display: flex; align-items: center; gap: 0.25rem; background: var(--bg); border-radius: 999px; padding: 0.2rem; margin-right: auto; min-width: 0; }

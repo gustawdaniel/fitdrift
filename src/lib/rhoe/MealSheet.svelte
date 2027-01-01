@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import Camera from '@lucide/svelte/icons/camera';
 	import Copy from '@lucide/svelte/icons/copy';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Trash from '@lucide/svelte/icons/trash';
-	import type { MealOp } from '../meal';
+	import { parseMeta, type MealOp } from '../meal';
 	import { NUTRIENTS } from '../nutrients';
 	import type { FoodLog } from '../types';
 	import { ApiError, call } from './api';
@@ -14,8 +16,16 @@
 	let { entry, today, onClose }: { entry: FoodLog; today: string; onClose: () => void } = $props();
 	const ui = useUi();
 	const nutrients = $derived(NUTRIENTS.filter((n) => entry[n.key] != null));
+	const hasPhoto = $derived(!!parseMeta(entry.meta).photo_key);
 	let busy = $state(false);
 	let error = $state('');
+	let showPhoto = $state(false);
+	let photoError = $state('');
+	$effect(() => {
+		void entry.id;
+		showPhoto = false;
+		photoError = '';
+	});
 
 	/** Zamykamy dopiero po odświeżeniu: cofnięcie w historii przerywa trwające invalidateAll. */
 	async function act(run: () => Promise<void>, close = false) {
@@ -65,6 +75,33 @@
 		<input class="rh-field rh-num" type="date" value={entry.date} max={today} required disabled={busy} onchange={(e) => e.currentTarget.value && e.currentTarget.value !== entry.date && patch([{ op: 'set_date', date: e.currentTarget.value }])} aria-label={ui().t.day} />
 	</div>
 	{#if error}<p class="rh-text error" role="alert">{error}</p>{/if}
+	{#if hasPhoto}
+		<div class="photo-box">
+			<button
+				type="button"
+				class="rh-btn"
+				aria-expanded={showPhoto}
+				onclick={() => {
+					showPhoto = !showPhoto;
+					photoError = '';
+				}}
+			>
+				{#if showPhoto}<EyeOff size={18} />{ui().t.hidePhoto}{:else}<Camera size={18} />{ui().t.showPhoto}{/if}
+			</button>
+			{#if showPhoto}
+				{#if photoError}
+					<p class="rh-text error">{photoError}</p>
+				{:else}
+					<img
+						class="meal-photo"
+						src="/api/meals/{entry.id}/photo"
+						alt="{ui().t.photoOf}: {entry.name}"
+						onerror={() => (photoError = ui().t.photoUnavailable)}
+					/>
+				{/if}
+			{/if}
+		</div>
+	{/if}
 	{#key entry.id}<IngredientEditor {entry} onChanged={() => invalidateAll()} />{/key}
 	{#if nutrients.length}
 		<details>
@@ -82,6 +119,8 @@
 	.when { margin-bottom: 0.7rem; }
 	.when input { font-family: var(--ui); font-size: 0.95rem; }
 	.error { color: var(--bad-text); margin-bottom: 0.6rem; }
+	.photo-box { display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; margin-bottom: 0.7rem; }
+	.meal-photo { display: block; width: 100%; max-height: 22rem; object-fit: contain; background: #000; }
 	details { margin-top: 0.6rem; }
 	summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--text-2); font-size: 0.95rem; }
 	summary::before { content: '+'; width: 1.2rem; color: var(--text-3); }
