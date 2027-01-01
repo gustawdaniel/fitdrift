@@ -160,6 +160,18 @@ export function db(): DatabaseSync {
 		) WITHOUT ROWID`);
 		// skąd jest waga: NULL = wpisana ręcznie, 'fit' = z Google Fit
 		if (!(_db.prepare('PRAGMA table_info(weights)').all() as { name: string }[]).some((c) => c.name === 'source')) _db.exec('ALTER TABLE weights ADD COLUMN source TEXT');
+		// każde ważenie spoza Google Fit z dokładnym czasem; `weights` trzyma tylko jedną wartość na dzień
+		_db.exec(`CREATE TABLE IF NOT EXISTS weigh_ins (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL,
+			date TEXT NOT NULL,
+			measured_at TEXT,
+			weight REAL NOT NULL,
+			source TEXT NOT NULL,
+			created_at TEXT NOT NULL,
+			deleted INTEGER NOT NULL DEFAULT 0
+		)`);
+		_db.exec('CREATE INDEX IF NOT EXISTS weigh_ins_user_date ON weigh_ins (user_id, date)');
 		_db.exec('CREATE INDEX IF NOT EXISTS fitness_points_user_type_date ON fitness_points (user_id, data_type, date DESC)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_status ON pending_meals (status, id)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_user ON pending_meals (user_id, id DESC)');
@@ -405,7 +417,7 @@ export function deleteUserData(userId: number): void {
 	const d = db();
 	d.exec('BEGIN');
 	try {
-		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_points', 'fitness_hourly']) {
+		for (const t of ['food_logs', 'weights', 'weigh_ins', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_points', 'fitness_hourly']) {
 			d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 		}
 		d.prepare('DELETE FROM users WHERE id = ?').run(userId);
@@ -648,6 +660,36 @@ export function upsertWeight(userId: number, date: string, weight: number): void
 		.run(userId, date, weight, new Date().toISOString());
 }
 
+/** Chwila (UTC, ISO) odpowiadająca dacie i godzinie HH:MM w strefie Europe/Warsaw; null, gdy taka godzina nie istnieje (zmiana czasu). */
+export function warsawInstant(date: string, time: string): string | null {
+	const hhmm = time.padStart(5, '0');
+	for (const offset of ['+02:00', '+01:00']) {
+		const d = new Date(`${date}T${hhmm}:00${offset}`);
+		if (!Number.isNaN(d.getTime()) && localDate(d) === date && localTime(d) === hhmm) return d.toISOString();
+	}
+	return null;
+}
+
+/**
+ * Ważenie spoza Google Fit: każde to nowy wiersz w `weigh_ins`, a `weights` dostaje wartość dnia.
+ * Bez podanej chwili: dziś = teraz, dzień wstecz = godzina nieznana (null).
+ */
+export function recordWeighIn(userId: number, e: { date: string; weight: number; measuredAt?: string | null; source: 'web' | 'mcp' }): { measured_at: string | null } {
+	const now = new Date();
+	const measured_at = e.measuredAt ?? (e.date === localDate(now) ? now.toISOString() : null);
+	const d = db();
+	d.exec('BEGIN IMMEDIATE');
+	try {
+		d.prepare('INSERT INTO weigh_ins (user_id, date, measured_at, weight, source, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(userId, e.date, measured_at, e.weight, e.source, now.toISOString());
+		upsertWeight(userId, e.date, Math.round(e.weight * 10) / 10);
+		d.exec('COMMIT');
+	} catch (err) {
+		d.exec('ROLLBACK');
+		throw err;
+	}
+	return { measured_at };
+}
+
 /** Waga z Google Fit: nie rusza wagi wpisanej ręcznie ani usuniętej przez użytkownika. */
 export function upsertFitWeight(userId: number, date: string, weight: number): void {
 	db()
@@ -681,6 +723,7 @@ export function upsertFitnessHourly(userId: number, hours: Map<string, number>):
 }
 
 export function deleteWeight(userId: number, date: string): boolean {
+	db().prepare('UPDATE weigh_ins SET deleted = 1 WHERE user_id = ? AND date = ? AND deleted = 0').run(userId, date);
 	return (
 		db().prepare('UPDATE weights SET deleted = 1 WHERE user_id = ? AND date = ? AND deleted = 0').run(userId, date)
 			.changes > 0

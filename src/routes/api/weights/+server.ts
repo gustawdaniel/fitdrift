@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { deleteWeight, isDate, localDate, upsertWeight } from '../../../lib/server/db';
+import { deleteWeight, isDate, localDate, recordWeighIn, warsawInstant } from '../../../lib/server/db';
 
 export async function POST({ request, locals }) {
 	let body: Record<string, unknown>;
@@ -14,8 +14,13 @@ export async function POST({ request, locals }) {
 		return json({ error: 'Podaj wagę w kg (20–400).' }, { status: 400 });
 	}
 	const date = isDate(body.date) ? body.date : localDate();
-	upsertWeight(locals.user!.id, date, Math.round(weight * 10) / 10);
-	return json({ date, weight }, { status: 201 });
+	let measuredAt: string | null = null;
+	if (body.time != null) {
+		measuredAt = typeof body.time === 'string' ? warsawInstant(date, body.time) : null;
+		if (!measuredAt) return json({ error: 'Nieprawidłowa godzina (GG:MM).' }, { status: 400 });
+	}
+	const { measured_at } = recordWeighIn(locals.user!.id, { date, weight, measuredAt, source: 'web' });
+	return json({ date, weight, measured_at }, { status: 201 });
 }
 
 export async function DELETE({ url, locals }) {

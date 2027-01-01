@@ -18,7 +18,8 @@ import {
 	localTime,
 	rescaleFoodLog,
 	setEatenTime,
-	upsertWeight,
+	recordWeighIn,
+	warsawInstant,
 	weightSeries,
 	type Settings
 } from './db';
@@ -476,14 +477,15 @@ const TOOLS: Tool[] = [
 	{
 		name: 'log_weight',
 		title: 'Zapisz wagę',
-		description: 'Zapisuje pomiar masy ciała (kg) w danym dniu; nadpisuje pomiar z tego dnia.',
-		inputSchema: { type: 'object', properties: { weight_kg: { type: 'number', minimum: 20, maximum: 400 }, date: DATE }, required: ['weight_kg'] },
-		annotations: { idempotentHint: true },
+		description: 'Zapisuje pomiar masy ciała (kg) z godziną. Każde wywołanie dodaje osobny pomiar; wartością dnia staje się ostatnio zapisany. Bez time: dziś = teraz, dzień wstecz = godzina nieznana.',
+		inputSchema: { type: 'object', properties: { weight_kg: { type: 'number', minimum: 20, maximum: 400 }, date: DATE, time: { type: 'string', pattern: '^\\d{1,2}:\\d{2}$', description: 'GG:MM — godzina ważenia' } }, required: ['weight_kg'] },
 		run(uid, a) {
 			const w = num(a, 'weight_kg', { min: 20, max: 400, required: true })!;
 			const d = date(a);
-			upsertWeight(uid, d, Math.round(w * 10) / 10);
-			return { date: d, weight_kg: Math.round(w * 10) / 10, goal_weight_kg: getSettings(uid).goal_weight };
+			const measuredAt = a.time == null ? null : typeof a.time === 'string' ? warsawInstant(d, a.time) : null;
+			if (a.time != null && !measuredAt) throw new ToolError('Nieprawidłowa godzina (GG:MM).');
+			const { measured_at } = recordWeighIn(uid, { date: d, weight: w, measuredAt, source: 'mcp' });
+			return { date: d, measured_at, weight_kg: Math.round(w * 10) / 10, goal_weight_kg: getSettings(uid).goal_weight };
 		}
 	},
 	{
