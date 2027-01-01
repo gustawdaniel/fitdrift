@@ -104,7 +104,7 @@
 	{#if es.length}
 		<div class="dial"><EnergyDial kcal={day.kcal} protein={day.protein} carbs={day.carbs} fat={day.fat} target={data.settings.budget_kcal} {error} absorbed={queue.absorbed} small /></div>
 	{/if}
-	<a class="rh-pane strip back" class:alone={!es.length} href="/diary?w={mondayOf(data.date)}"><ArrowLeft size={18} />{ui().t.backToDiary}</a>
+	<a class="back" class:alone={!es.length} href="/diary?w={mondayOf(data.date)}"><ArrowLeft size={18} />{ui().t.backToDiary}</a>
 	<div class="rh-pane panel">
 		{#if es.length}
 			<Tiles {tiles} label={ui().day(data.date, data.today)} />
@@ -165,6 +165,8 @@
 	form { margin: 0.8rem 0 0.4rem; }
 	form input { width: 7rem; }
 	/* powrót jako osobny pasek między tarczą a panelem */
-	.back { display: flex; align-items: center; gap: 0.6rem; min-height: 46px; margin-bottom: 0.9rem; padding: 0 1rem; color: var(--text-1); font-size: 0.95rem; text-decoration: none; }
+	/* bez panelu: sam tekst i świecąca linia, która gaśnie w prawo */
+	.back { position: relative; display: flex; align-items: center; gap: 0.7rem; width: min(17rem, 100%); min-height: 48px; margin-bottom: 1.1rem; color: var(--text-1); font-size: 1.1rem; letter-spacing: 0.04em; text-decoration: none; }
+	.back::after { content: ''; position: absolute; inset: auto 0 0; height: 12px; pointer-events: none; background: linear-gradient(#ff4454, #ff4454) 0 5px / 100% 2px no-repeat, radial-gradient(100% 50% at 0 50%, #ff1a2e8c, transparent); mask: linear-gradient(90deg, #000 45%, transparent); }
 	.back.alone { margin-top: 1.4rem; }
 </style>
