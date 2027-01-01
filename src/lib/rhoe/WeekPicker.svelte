@@ -25,7 +25,7 @@
 	const letters = $derived(daysOf('2026-12-28').map((d) => new Date(`${d}T12:00:00`).toLocaleDateString(locale, { weekday: 'short' }).replace('.', '')));
 </script>
 
-<Sheet title={ui().t.pickWeek} {onClose} centered>
+<Sheet title={ui().t.pickWeek} {onClose} narrow>
 	<div class="rh-row month">
 		<button class="rh-btn bare square" onclick={() => step(-1)} disabled={month <= first} aria-label={ui().t.prevMonth}><ChevronLeft size={20} /></button>
 		<p aria-live="polite">{name}</p>
