@@ -14,6 +14,7 @@ import {
 	localTime,
 	rescaleFoodLog,
 	setEatenTime,
+	setSetting,
 	upsertWeight,
 	weightSeries,
 	type Settings
@@ -36,6 +37,10 @@ o postępach użyj get_day lub get_summary (cele: limit kcal, minimum białka, l
 const READ_ONLY_INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
 Ten token pozwala tylko na odczyt: nie da się dodawać, zmieniać ani usuwać wpisów. Przed odpowiedzią o postępach użyj
 get_day lub get_summary, a o składnikach i wzorcach tygodnia — get_insights.`;
+
+const GOALS_INSTRUCTIONS = `FitDrift to dziennik żywienia i wagi użytkownika. Daty to RRRR-MM-DD, godziny GG:MM, strefa Europe/Warsaw.
+Ten token pozwala czytać dziennik i ustawiać cele (set_goals), ale nie dodawać, zmieniać ani usuwać wpisów.
+Cele zmieniaj tylko wtedy, gdy użytkownik sam zaakceptował konkretne liczby.`;
 
 type Json = Record<string, unknown>;
 class ToolError extends Error {}
@@ -400,11 +405,36 @@ const TOOLS: Tool[] = [
 				goal_weight_kg: getSettings(uid).goal_weight
 			};
 		}
+	},
+	{
+		name: 'set_goals',
+		title: 'Ustaw cele',
+		description:
+			'Ustawia dzienny limit kcal i/lub minimum białka (g). Używaj tylko po wyraźnej zgodzie użytkownika na te liczby. Pominięte pole zostaje bez zmian. Zwraca poprzednie i nowe cele.',
+		inputSchema: {
+			type: 'object',
+			properties: { kcal_max: { type: 'number', minimum: 800, maximum: 6000 }, protein_min_g: { type: 'number', minimum: 10, maximum: 400 } }
+		},
+		annotations: { idempotentHint: true },
+		run(uid, a) {
+			// Oba pola sprawdzone przed zapisem — błąd w jednym nie zmienia drugiego. Zakresy jak w Ustawieniach.
+			const kcal = num(a, 'kcal_max', { min: 800, max: 6000 });
+			const protein = num(a, 'protein_min_g', { min: 10, max: 400 });
+			if (kcal == null && protein == null) throw new ToolError('Podaj kcal_max lub protein_min_g.');
+			const previous = goals(getSettings(uid));
+			if (kcal != null) setSetting(uid, 'budget_kcal', r1(kcal));
+			if (protein != null) setSetting(uid, 'protein_min_g', r1(protein));
+			return { previous, goals: goals(getSettings(uid)) };
+		}
 	}
 ];
 
-/** Token 'read' dostaje wyłącznie narzędzia jawnie oznaczone jako odczyt; nowe narzędzie bez readOnlyHint jest dla niego zablokowane. */
-const allowed = (tool: Tool, user: TokenUser) => user.scope === 'full' || (tool.annotations?.readOnlyHint === true && !tool.usesAi);
+/**
+ * Token 'read' dostaje wyłącznie narzędzia jawnie oznaczone jako odczyt; nowe narzędzie bez readOnlyHint jest dla niego zablokowane.
+ * Token 'goals' dostaje to samo i set_goals.
+ */
+const allowed = (tool: Tool, user: TokenUser) =>
+	user.scope === 'full' || (tool.annotations?.readOnlyHint === true && !tool.usesAi) || (user.scope === 'goals' && tool.name === 'set_goals');
 
 // ---- JSON-RPC ----
 
@@ -431,7 +461,7 @@ export async function handleRpc(msg: unknown, user: TokenUser): Promise<object |
 				protocolVersion: PROTOCOL_VERSIONS.includes(asked) ? asked : PROTOCOL_VERSIONS[0],
 				capabilities: { tools: { listChanged: false } },
 				serverInfo: SERVER_INFO,
-				instructions: user.scope === 'full' ? INSTRUCTIONS : READ_ONLY_INSTRUCTIONS
+				instructions: { full: INSTRUCTIONS, read: READ_ONLY_INSTRUCTIONS, goals: GOALS_INSTRUCTIONS }[user.scope]
 			});
 		}
 		case 'ping':
@@ -446,7 +476,7 @@ export async function handleRpc(msg: unknown, user: TokenUser): Promise<object |
 			if (!tool) return fail(req.id, -32602, `Nieznane narzędzie: ${String(name)}`);
 			if (!allowed(tool, user)) {
 				log('warn', 'mcp_tool_forbidden', { source: 'mcp', tool: tool.name, user_id: user.id });
-				return ok(req.id, { content: [{ type: 'text', text: `Ten token jest tylko do odczytu — ${tool.name} wymaga tokenu z pełnym dostępem.` }], isError: true });
+				return ok(req.id, { content: [{ type: 'text', text: `Ten token ${user.scope === 'goals' ? 'pozwala tylko czytać i ustawiać cele' : 'jest tylko do odczytu'} — ${tool.name} wymaga tokenu z ${user.scope === 'read' && tool.name === 'set_goals' ? 'dostępem do celów lub pełnym' : 'pełnym dostępem'}.` }], isError: true });
 			}
 			const args = (req.params?.arguments ?? {}) as Json;
 			const start = performance.now();

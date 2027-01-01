@@ -9,7 +9,8 @@ const BLOCKED: [string, Record<string, unknown>][] = [
 	['estimate_meal', { description: '2 jajka' }],
 	['update_meal', { id: 1, quantity: 50 }],
 	['delete_meal', { id: 1 }],
-	['log_weight', { weight_kg: 70 }]
+	['log_weight', { weight_kg: 70 }],
+	['set_goals', { kcal_max: 1800 }]
 ];
 
 let uid: number;
@@ -17,7 +18,7 @@ let uid: number;
 beforeEach(() => {
 	expect(process.env.FITDRIFT_DB).toBe(':memory:');
 	const d = db();
-	for (const t of ['users', 'api_tokens', 'food_logs', 'weights', 'ai_usage']) d.exec(`DELETE FROM ${t}`);
+	for (const t of ['users', 'api_tokens', 'food_logs', 'weights', 'ai_usage', 'settings']) d.exec(`DELETE FROM ${t}`);
 	const info = d
 		.prepare('INSERT INTO users (google_sub, email, name, created_at) VALUES (?, ?, ?, ?)')
 		.run('sub-token', 'token@example.com', 'Test User', new Date().toISOString());
@@ -63,6 +64,26 @@ describe('zakres tokenu', () => {
 		expect(db().prepare('SELECT id, quantity, deleted FROM food_logs').all()).toEqual([{ id, quantity: 100, deleted: 0 }]);
 		expect(db().prepare('SELECT COUNT(*) AS n FROM weights').get()).toEqual({ n: 0 });
 		expect(db().prepare('SELECT COUNT(*) AS n FROM ai_usage').get()).toEqual({ n: 0 });
+	});
+
+	it('token „goals” czyta i ustawia cele, ale nie zmienia wpisów', async () => {
+		const user = login('goals');
+		expect(await toolNames(user)).toEqual([...READ_TOOLS, 'set_goals'].sort());
+		const res = await rpc(user, 'tools/call', { name: 'set_goals', arguments: { kcal_max: 1810, protein_min_g: 120 } });
+		expect(res.structuredContent).toMatchObject({ previous: { kcal_max: 2000, protein_min_g: null }, goals: { kcal_max: 1810, protein_min_g: 120 } });
+		const day = await rpc(user, 'tools/call', { name: 'get_day', arguments: {} });
+		expect(day.structuredContent.goals).toMatchObject({ kcal_max: 1810, protein_min_g: 120 });
+		for (const [name, args] of BLOCKED.filter(([n]) => n !== 'set_goals')) expect((await rpc(user, 'tools/call', { name, arguments: args })).isError, name).toBe(true);
+	});
+
+	it('set_goals zmienia tylko podane pole, a przy błędzie nic', async () => {
+		const user = login('goals');
+		const set = (args: Record<string, unknown>) => rpc(user, 'tools/call', { name: 'set_goals', arguments: args });
+		await set({ protein_min_g: 100 });
+		expect((await set({ kcal_max: 1900 })).structuredContent.goals).toMatchObject({ kcal_max: 1900, protein_min_g: 100 });
+		for (const bad of [{}, { kcal_max: 300 }, { kcal_max: 1700, protein_min_g: 5 }, { kcal_max: '1700' }]) expect((await set(bad)).isError).toBe(true);
+		const day = await rpc(user, 'tools/call', { name: 'get_day', arguments: {} });
+		expect(day.structuredContent.goals).toMatchObject({ kcal_max: 1900, protein_min_g: 100 });
 	});
 
 	it('token z pełnym dostępem nadal zapisuje', async () => {
