@@ -24,6 +24,7 @@
 	import Trash from '@lucide/svelte/icons/trash';
 	import LegalFooter from '../../lib/components/LegalFooter.svelte';
 	import AgentCard from '../../lib/components/AgentCard.svelte';
+	import GoogleFitCard from '../../lib/components/GoogleFitCard.svelte';
 
 	let { data } = $props();
 
@@ -243,6 +244,14 @@
 	</div>
 
 	<LoggingCard lang={data.settings.lang} preferences={data.preferences} theme={data.theme} />
+
+	<GoogleFitCard
+		status={data.googleFit}
+		onError={(e) => {
+			const text = e instanceof Error ? e.message : String(e);
+			reportError(text, { kind: 'action' });
+		}}
+	/>
 
 	<AgentCard
 		tokens={data.tokens}

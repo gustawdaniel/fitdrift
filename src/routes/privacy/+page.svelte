@@ -29,6 +29,7 @@
 		<li><strong>Zdjęcia posiłków i opisy</strong> przesyłane do rozpoznania. Zdjęcia (pomniejszone do ok. 1024 px) przechowujemy jako prywatne pliki, dostępne tylko dla aplikacji — razem z wynikiem rozpoznania (nazwa, wartości odżywcze).</li>
 		<li><strong>Nagrania głosu</strong>, gdy dyktujesz posiłek lub poprawkę. Służą tylko do rozpoznania; po udanym zapisie posiłku usuwamy nagranie z kolejki.</li>
 		<li><strong>Zapamiętane produkty:</strong> Twoja nazwa i wybrany produkt. Możesz je zmienić lub usunąć w Ustawieniach.</li>
+		<li><strong>Google Fit (opcjonalnie):</strong> jeśli sam połączysz konto w Ustawieniach, aplikacja odczytuje wybrane przez Ciebie dane zdrowotne i aktywności (waga, wzrost, % tkanki tłuszczowej, kroki, dystans, prędkość, rodzaj i czas aktywności, spalone kalorie, tętno, ciśnienie, saturacja, temperatura, sen, treningi, żywienie — jeśli są na Twoim koncie, także z poprzednich lat; bez śladów GPS) i przechowuje token OAuth potrzebny do ich synchronizacji. Połączenie możesz w każdej chwili odłączyć w Ustawieniach.</li>
 		<li><strong>Tokeny API</strong> do podłączenia agenta AI — przechowujemy tylko ich skrót (hash), nazwę i datę ostatniego użycia.</li>
 		<li><strong>Dane techniczne:</strong> ciasteczko sesji, logi błędów (adres podstrony, kod błędu, typ przeglądarki, identyfikator konta).</li>
 	</ul>

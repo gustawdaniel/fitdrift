@@ -3,7 +3,7 @@ import { db, insertFoodLog, localDate } from './db';
 import { handleRpc } from './mcp';
 import { createToken, listTokens, tokenUser, type TokenScope } from './tokens';
 
-const READ_TOOLS = ['get_day', 'get_insights', 'get_meal', 'get_summary', 'get_weight_history', 'search_food'];
+const READ_TOOLS = ['get_day', 'get_fitness_history', 'get_insights', 'get_meal', 'get_summary', 'get_weight_history', 'search_food'];
 const BLOCKED: [string, Record<string, unknown>][] = [
 	['add_meal', { name: 'Jabłko', calories: 80 }],
 	['correct_meal', { id: 1, undo: true }],

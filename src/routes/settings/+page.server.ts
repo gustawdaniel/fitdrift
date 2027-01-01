@@ -1,5 +1,6 @@
 import { publicOrigin } from '../../lib/server/auth';
 import { getSettings, goalSuggestions, localDate, weightSeries } from '../../lib/server/db';
+import { googleFitStatus } from '../../lib/server/googleFit';
 import { listPreferences } from '../../lib/server/preferences';
 import { listTokens } from '../../lib/server/tokens';
 
@@ -12,6 +13,7 @@ export function load({ locals, url, request }) {
 		suggestions: goalSuggestions(settings, lastWeight, localDate()),
 		preferences: listPreferences(uid),
 		tokens: listTokens(uid),
+		googleFit: googleFitStatus(uid),
 		mcpUrl: `${publicOrigin(url, request.headers)}/mcp`
 	};
 }

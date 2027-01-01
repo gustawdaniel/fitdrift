@@ -124,18 +124,18 @@
 	.read span { color: var(--text-2); }
 	.plot { touch-action: pan-y; cursor: crosshair; }
 	svg { display: block; overflow: visible; }
-	text { fill: var(--text-3); font: 300 11px Oxanium, sans-serif; }
+	text { fill: var(--text-3); font: 300 11px var(--course-font, Oxanium, sans-serif); }
 	text.lit { fill: var(--text-2); }
 	.axis { stroke: var(--grid); }
 	.layer { opacity: 0.88; }
-	.band { fill: #fff; opacity: 0.13; }
-	.middle { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 2 4; opacity: 0.75; }
+	.band { fill: var(--course-ink, #fff); opacity: 0.13; }
+	.middle { fill: none; stroke: var(--course-ink, #fff); stroke-width: 1.5; stroke-dasharray: 2 4; opacity: 0.75; }
 	.error { fill: url(#unsure); }
-	pattern line { stroke: #fff; stroke-width: 2.2; opacity: 0.5; }
-	.top { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 0 5px #ff2a3f); }
+	pattern line { stroke: var(--course-ink, #fff); stroke-width: 2.2; opacity: 0.5; }
+	.top { fill: none; stroke: var(--course-ink, #fff); stroke-width: 2.2; stroke-linejoin: round; filter: var(--course-glow, drop-shadow(0 0 5px #ff2a3f)); }
 	.goal { stroke: var(--text-2); stroke-width: 1; }
 	.cursor { stroke: var(--text-1); stroke-width: 1; }
-	.dot { fill: #ff1a2e; stroke: #fff; stroke-width: 1.5; }
+	.dot { fill: var(--course-dot, #ff1a2e); stroke: var(--course-ink, #fff); stroke-width: 1.5; }
 	.legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.2rem 1.2rem; margin: 0.6rem 0 0; padding: 0; color: var(--text-2); font-size: 0.8rem; }
 	.legend li { display: flex; align-items: center; gap: 0.45rem; }
 	.legend i { width: 18px; height: 10px; }

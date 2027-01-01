@@ -93,6 +93,74 @@ export function db(): DatabaseSync {
 			uses INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
 			UNIQUE (user_id, key)
 		)`);
+		// opcjonalna synchronizacja danych z Google Fit (googleFit.ts)
+		_db.exec(`CREATE TABLE IF NOT EXISTS google_fit_tokens (
+			user_id INTEGER PRIMARY KEY,
+			refresh_token TEXT NOT NULL,
+			access_token TEXT,
+			expires_at INTEGER,
+			scopes TEXT,
+			last_sync_at TEXT,
+			last_error TEXT,
+			connected_at TEXT NOT NULL
+		)`);
+		const gftCols = _db.prepare('PRAGMA table_info(google_fit_tokens)').all() as { name: string }[];
+		if (!gftCols.some((c) => c.name === 'scopes')) _db.exec('ALTER TABLE google_fit_tokens ADD COLUMN scopes TEXT');
+		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_daily (
+			user_id INTEGER NOT NULL,
+			date TEXT NOT NULL,
+			steps INTEGER,
+			calories_expended REAL,
+			distance_m REAL,
+			active_minutes INTEGER,
+			heart_points REAL,
+			body_fat_pct REAL,
+			height_cm REAL,
+			hr_avg REAL,
+			hr_min REAL,
+			hr_max REAL,
+			sleep_minutes INTEGER,
+			spo2_avg REAL,
+			bp_sys REAL,
+			bp_dia REAL,
+			temp_c REAL,
+			updated_at TEXT NOT NULL,
+			PRIMARY KEY (user_id, date)
+		)`);
+		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_sessions (
+			user_id INTEGER NOT NULL,
+			session_id TEXT NOT NULL,
+			date TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			activity_type INTEGER NOT NULL,
+			activity_name TEXT NOT NULL,
+			name TEXT,
+			start_at TEXT NOT NULL,
+			end_at TEXT NOT NULL,
+			duration_min INTEGER NOT NULL,
+			updated_at TEXT NOT NULL,
+			PRIMARY KEY (user_id, session_id)
+		)`);
+		_db.exec('CREATE INDEX IF NOT EXISTS fitness_sessions_user_date ON fitness_sessions (user_id, date DESC)');
+		// surowe punkty pomiarowe z Google Fit (pełna rozdzielczość z nanosekundowymi znacznikami czasu)
+		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_points (
+			user_id INTEGER NOT NULL,
+			data_type TEXT NOT NULL,
+			data_source TEXT NOT NULL,
+			start_ns TEXT NOT NULL,
+			end_ns TEXT NOT NULL,
+			date TEXT NOT NULL,
+			value_json TEXT NOT NULL,
+			PRIMARY KEY (user_id, data_type, data_source, start_ns, end_ns)
+		)`);
+		// kroki godzina po godzinie (cała historia) — surowe punkty trzymamy tylko z ostatnich miesięcy
+		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_hourly (
+			user_id INTEGER NOT NULL, date TEXT NOT NULL, hour INTEGER NOT NULL, steps INTEGER NOT NULL,
+			PRIMARY KEY (user_id, date, hour)
+		) WITHOUT ROWID`);
+		// skąd jest waga: NULL = wpisana ręcznie, 'fit' = z Google Fit
+		if (!(_db.prepare('PRAGMA table_info(weights)').all() as { name: string }[]).some((c) => c.name === 'source')) _db.exec('ALTER TABLE weights ADD COLUMN source TEXT');
+		_db.exec('CREATE INDEX IF NOT EXISTS fitness_points_user_type_date ON fitness_points (user_id, data_type, date DESC)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_status ON pending_meals (status, id)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_user ON pending_meals (user_id, id DESC)');
 	}
@@ -337,7 +405,7 @@ export function deleteUserData(userId: number): void {
 	const d = db();
 	d.exec('BEGIN');
 	try {
-		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences']) {
+		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_points', 'fitness_hourly']) {
 			d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 		}
 		d.prepare('DELETE FROM users WHERE id = ?').run(userId);
@@ -575,9 +643,41 @@ export function upsertWeight(userId: number, date: string, weight: number): void
 	db()
 		.prepare(
 			`INSERT INTO weights (user_id, date, weight, updated_at, deleted) VALUES (?, ?, ?, ?, 0)
-       ON CONFLICT(user_id, date) DO UPDATE SET weight = excluded.weight, updated_at = excluded.updated_at, deleted = 0`
+       ON CONFLICT(user_id, date) DO UPDATE SET weight = excluded.weight, updated_at = excluded.updated_at, deleted = 0, source = NULL`
 		)
 		.run(userId, date, weight, new Date().toISOString());
+}
+
+/** Waga z Google Fit: nie rusza wagi wpisanej ręcznie ani usuniętej przez użytkownika. */
+export function upsertFitWeight(userId: number, date: string, weight: number): void {
+	db()
+		.prepare(
+			`INSERT INTO weights (user_id, date, weight, updated_at, deleted, source) VALUES (?, ?, ?, ?, 0, 'fit')
+       ON CONFLICT(user_id, date) DO UPDATE SET weight = excluded.weight, updated_at = excluded.updated_at
+       WHERE weights.source = 'fit' AND COALESCE(weights.deleted, 0) = 0`
+		)
+		.run(userId, date, weight, new Date().toISOString());
+}
+
+/** Zapisuje kroki godzinowe; klucz mapy to `RRRR-MM-DD|godzina`. */
+export function upsertFitnessHourly(userId: number, hours: Map<string, number>): void {
+	if (!hours.size) return;
+	const d = db();
+	const stmt = d.prepare(
+		`INSERT INTO fitness_hourly (user_id, date, hour, steps) VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id, date, hour) DO UPDATE SET steps = excluded.steps`
+	);
+	d.exec('BEGIN IMMEDIATE');
+	try {
+		for (const [key, steps] of hours) {
+			const [date, hour] = key.split('|');
+			stmt.run(userId, date, Number(hour), Math.round(steps));
+		}
+		d.exec('COMMIT');
+	} catch (err) {
+		d.exec('ROLLBACK');
+		throw err;
+	}
 }
 
 export function deleteWeight(userId: number, date: string): boolean {
@@ -585,6 +685,179 @@ export function deleteWeight(userId: number, date: string): boolean {
 		db().prepare('UPDATE weights SET deleted = 1 WHERE user_id = ? AND date = ? AND deleted = 0').run(userId, date)
 			.changes > 0
 	);
+}
+
+export interface FitnessDaily {
+	date: string;
+	steps: number | null;
+	calories_expended: number | null;
+	distance_m: number | null;
+	active_minutes: number | null;
+	heart_points: number | null;
+	body_fat_pct: number | null;
+	height_cm: number | null;
+	hr_avg: number | null;
+	hr_min: number | null;
+	hr_max: number | null;
+	sleep_minutes: number | null;
+	spo2_avg: number | null;
+	bp_sys: number | null;
+	bp_dia: number | null;
+	temp_c: number | null;
+}
+
+export interface FitnessSession {
+	session_id: string;
+	date: string;
+	kind: 'workout' | 'sleep';
+	activity_type: number;
+	activity_name: string;
+	name: string | null;
+	start_at: string;
+	end_at: string;
+	duration_min: number;
+}
+
+const FITNESS_COLS = [
+	'steps',
+	'calories_expended',
+	'distance_m',
+	'active_minutes',
+	'heart_points',
+	'body_fat_pct',
+	'height_cm',
+	'hr_avg',
+	'hr_min',
+	'hr_max',
+	'sleep_minutes',
+	'spo2_avg',
+	'bp_sys',
+	'bp_dia',
+	'temp_c'
+] as const;
+
+export function upsertFitnessDaily(userId: number, date: string, patch: Partial<Omit<FitnessDaily, 'date'>>): void {
+	const now = new Date().toISOString();
+	const vals = FITNESS_COLS.map((c) => patch[c] ?? null);
+	if (vals.every((v) => v == null)) return;
+	db()
+		.prepare(
+			`INSERT INTO fitness_daily (user_id, date, ${FITNESS_COLS.join(', ')}, updated_at)
+       VALUES (?, ?, ${FITNESS_COLS.map(() => '?').join(', ')}, ?)
+       ON CONFLICT(user_id, date) DO UPDATE SET
+         ${FITNESS_COLS.map((c) => `${c} = COALESCE(excluded.${c}, fitness_daily.${c})`).join(', ')},
+         updated_at = excluded.updated_at`
+		)
+		.run(userId, date, ...vals, now);
+}
+
+export function upsertFitnessSession(userId: number, s: FitnessSession): void {
+	db()
+		.prepare(
+			`INSERT INTO fitness_sessions (user_id, session_id, date, kind, activity_type, activity_name, name, start_at, end_at, duration_min, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, session_id) DO UPDATE SET
+         date = excluded.date, kind = excluded.kind, activity_type = excluded.activity_type,
+         activity_name = excluded.activity_name, name = excluded.name,
+         start_at = excluded.start_at, end_at = excluded.end_at, duration_min = excluded.duration_min,
+         updated_at = excluded.updated_at`
+		)
+		.run(userId, s.session_id, s.date, s.kind, s.activity_type, s.activity_name, s.name, s.start_at, s.end_at, s.duration_min, new Date().toISOString());
+}
+
+export function fitnessDay(userId: number, date: string): { metrics: FitnessDaily | null; sessions: FitnessSession[] } {
+	const metrics =
+		(db()
+			.prepare(`SELECT date, ${FITNESS_COLS.join(', ')} FROM fitness_daily WHERE user_id = ? AND date = ?`)
+			.get(userId, date) as unknown as FitnessDaily | undefined) ?? null;
+	const sessions = db()
+		.prepare(
+			`SELECT session_id, date, kind, activity_type, activity_name, name, start_at, end_at, duration_min
+       FROM fitness_sessions WHERE user_id = ? AND date = ? ORDER BY start_at ASC`
+		)
+		.all(userId, date) as unknown as FitnessSession[];
+	return { metrics, sessions };
+}
+
+export function fitnessRange(userId: number, from: string, to: string): { daily: FitnessDaily[]; sessions: FitnessSession[] } {
+	const daily = db()
+		.prepare(`SELECT date, ${FITNESS_COLS.join(', ')} FROM fitness_daily WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY date ASC`)
+		.all(userId, from, to) as unknown as FitnessDaily[];
+	const sessions = db()
+		.prepare(
+			`SELECT session_id, date, kind, activity_type, activity_name, name, start_at, end_at, duration_min
+       FROM fitness_sessions WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY start_at DESC`
+		)
+		.all(userId, from, to) as unknown as FitnessSession[];
+	return { daily, sessions };
+}
+
+export interface RawFitnessPoint {
+	data_type: string;
+	data_source: string;
+	start_ns: string;
+	end_ns: string;
+	date: string;
+	value_json: string;
+}
+
+/** Zapisuje partię surowych punktów z Google Fit w jednej transakcji (duplikaty po kluczu głównym są pomijane/aktualizowane). */
+export function upsertFitnessPoints(userId: number, points: RawFitnessPoint[]): number {
+	if (!points.length) return 0;
+	const d = db();
+	const stmt = d.prepare(
+		`INSERT INTO fitness_points (user_id, data_type, data_source, start_ns, end_ns, date, value_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(user_id, data_type, data_source, start_ns, end_ns) DO UPDATE SET value_json = excluded.value_json`
+	);
+	d.exec('BEGIN IMMEDIATE');
+	try {
+		for (const p of points) stmt.run(userId, p.data_type, p.data_source, p.start_ns, p.end_ns, p.date, p.value_json);
+		d.exec('COMMIT');
+		return points.length;
+	} catch (err) {
+		d.exec('ROLLBACK');
+		throw err;
+	}
+}
+
+export function fitnessPointsRange(
+	userId: number,
+	from: string,
+	to: string,
+	dataType?: string,
+	limit = 500
+): { data_type: string; data_source: string; date: string; start_at: string; end_at: string; value: unknown }[] {
+	const capped = Math.min(2000, Math.max(1, Math.round(limit)));
+	const rows = (
+		dataType
+			? db()
+					.prepare(
+						`SELECT data_type, data_source, date, start_ns, end_ns, value_json FROM fitness_points
+             WHERE user_id = ? AND data_type = ? AND date BETWEEN ? AND ? ORDER BY end_ns DESC LIMIT ?`
+					)
+					.all(userId, dataType, from, to, capped)
+			: db()
+					.prepare(
+						`SELECT data_type, data_source, date, start_ns, end_ns, value_json FROM fitness_points
+             WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY end_ns DESC LIMIT ?`
+					)
+					.all(userId, from, to, capped)
+	) as unknown as RawFitnessPoint[];
+	return rows.map((r) => ({
+		data_type: r.data_type,
+		data_source: r.data_source,
+		date: r.date,
+		start_at: new Date(Number(BigInt(r.start_ns) / 1_000_000n)).toISOString(),
+		end_at: new Date(Number(BigInt(r.end_ns) / 1_000_000n)).toISOString(),
+		value: JSON.parse(r.value_json)
+	}));
+}
+
+export function fitnessPointTypes(userId: number): { data_type: string; count: number }[] {
+	return db()
+		.prepare('SELECT data_type, COUNT(*) AS count FROM fitness_points WHERE user_id = ? GROUP BY data_type ORDER BY count DESC')
+		.all(userId) as unknown as { data_type: string; count: number }[];
 }
 
 export interface Settings {

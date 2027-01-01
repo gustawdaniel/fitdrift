@@ -7,6 +7,10 @@ import {
 	dailySeries,
 	db,
 	deleteFoodLog,
+	fitnessDay,
+	fitnessPointsRange,
+	fitnessPointTypes,
+	fitnessRange,
 	getSettings,
 	insertFoodLog,
 	isDate,
@@ -142,6 +146,7 @@ function day(uid: number, d: string) {
 		t.fat_g += e.fat ?? 0;
 	}
 	const s = getSettings(uid);
+	const fit = fitnessDay(uid, d);
 	const totals = { kcal: Math.round(t.kcal), protein_g: r1(t.protein_g), carbs_g: r1(t.carbs_g), fat_g: r1(t.fat_g) };
 	return {
 		date: d,
@@ -165,7 +170,8 @@ function day(uid: number, d: string) {
 			carbs_g: s.carbs_max_g == null ? null : r1(s.carbs_max_g - t.carbs_g),
 			fat_g: s.fat_max_g == null ? null : r1(s.fat_max_g - t.fat_g)
 		},
-		weight_kg: weightSeries(uid).find((w) => w.date === d)?.weight ?? null
+		weight_kg: weightSeries(uid).find((w) => w.date === d)?.weight ?? null,
+		...(fit.metrics || fit.sessions.length ? { fitness: fit } : {})
 	};
 }
 
@@ -493,6 +499,33 @@ const TOOLS: Tool[] = [
 				weights: weightSeries(uid).filter((w) => w.date >= from).map((w) => ({ date: w.date, weight_kg: w.weight })),
 				goal_weight_kg: getSettings(uid).goal_weight
 			};
+		}
+	},
+	{
+		name: 'get_fitness_history',
+		title: 'Aktywność i zdrowie (Google Fit)',
+		description: 'Dzienne dane z Google Fit z ostatnich N dni (kroki, spalone kcal, dystans, minuty aktywności, punkty kardio, % tłuszczu, tętno, sen, SpO2, ciśnienie), sesje treningowe/snu oraz opcjonalnie surowe punkty pomiarowe (raw: true).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				days: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
+				raw: { type: 'boolean', description: 'Jeśli true, dołącza surowe punkty z fitness_points (np. dokładne znaczniki czasu tętna, wagi, snu)' },
+				data_type: { type: 'string', description: 'Opcjonalny filtr typu Google Fit dla raw, np. com.google.heart_rate.bpm' },
+				limit: { type: 'integer', minimum: 1, maximum: 2000, default: 500 }
+			}
+		},
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			const n = Math.round(num(a, 'days', { min: 1, max: 365 }) ?? 30);
+			const today = localDate();
+			const from = new Date(Date.parse(`${today}T12:00:00Z`) - (n - 1) * 86_400_000).toISOString().slice(0, 10);
+			const base = fitnessRange(uid, from, today);
+			if (a.raw === true) {
+				const dt = str(a, 'data_type', false, 120) ?? undefined;
+				const limit = Math.round(num(a, 'limit', { min: 1, max: 2000 }) ?? 500);
+				return { ...base, raw_types: fitnessPointTypes(uid), raw_points: fitnessPointsRange(uid, from, today, dt, limit) };
+			}
+			return base;
 		}
 	}
 ];

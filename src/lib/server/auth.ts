@@ -83,7 +83,17 @@ export function destroySession(cookies: Cookies): void {
 
 // ---- Google OAuth 2.0 / OpenID Connect (authorization code + PKCE) ----
 
-const STATE_COOKIE = 'fd_oauth';
+export const STATE_COOKIE = 'fd_oauth';
+
+/** Odczytuje cel trwającego przepływu OAuth ('login' | 'fit') bez usuwania ciasteczka. */
+export function oauthPurpose(cookies: Cookies): 'login' | 'fit' {
+	try {
+		const raw = JSON.parse(cookies.get(STATE_COOKIE) ?? '') as { purpose?: string };
+		return raw.purpose === 'fit' ? 'fit' : 'login';
+	} catch {
+		return 'login';
+	}
+}
 
 /**
  * Publiczny adres aplikacji. Produkcja: ORIGIN (adapter-node). Dev: z nagłówków proxy
@@ -98,12 +108,13 @@ export function publicOrigin(url: URL, headers: Headers): string {
 
 export const redirectUri = (origin: string) => `${origin}/auth/google/callback`;
 
-function config() {
+export function googleOAuthConfig() {
 	const id = env.GOOGLE_CLIENT_ID;
 	const secret = env.GOOGLE_CLIENT_SECRET;
 	if (!id || !secret) throw new Error('Brak GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET w .env');
 	return { id, secret };
 }
+const config = googleOAuthConfig;
 
 /** Tylko bezpieczna lokalna ścieżka bez `//`, `/\` ani znaków sterujących. */
 function safeReturnTo(v: unknown): string {

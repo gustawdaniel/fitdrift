@@ -1,5 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { db, getSettings, isDate, localDate, weightSeries } from '../lib/server/db';
+import { usualBefore } from '../lib/server/usual';
 import type { FoodLog } from '../lib/types';
 import { NUTRIENT_KEYS } from '../lib/nutrients';
 
@@ -27,6 +28,8 @@ export function load({ url, locals }) {
 		day,
 		entries,
 		settings,
+		// Rhoe ma ten wykres w widoku dnia w Dzienniku
+		usual: settings.theme === 'rhoe' || !entries.length ? null : usualBefore(uid, day),
 		dayWeight: weights.find((w) => w.date === day)?.weight ?? null,
 		lastWeight: weights.at(-1) ?? null
 	};

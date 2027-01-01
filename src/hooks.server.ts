@@ -5,9 +5,11 @@ import { getSettings } from './lib/server/db';
 import { env } from './lib/server/env';
 import { log } from './lib/server/log';
 import { startMealQueue } from './lib/server/mealQueue';
+import { startGoogleFitSync } from './lib/server/googleFit';
 
-// posiłki „w tle” (auto-akcept ze zdjęcia) — worker startuje raz na proces
+// posiłki „w tle” (auto-akcept ze zdjęcia) i opcjonalna synchronizacja wagi z Google Fit
 startMealQueue();
+startGoogleFitSync();
 
 /** Strony i API dostępne bez logowania. */
 // /mcp ma własną autoryzację (token Bearer z Ustawień)
