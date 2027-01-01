@@ -41,6 +41,8 @@
 	dialog { position: fixed; inset: auto 0 0; width: 100%; max-width: 680px; max-height: 92dvh; margin: 0 auto; padding: 0; border: 0; background: none; color: var(--text-1); overflow: visible; }
 	dialog::backdrop { background: #020506a3; }
 	.inner { display: flex; flex-direction: column; max-height: 92dvh; }
+	/* pełne tło, żeby tekst spod okienka nie przebijał */
+	:global(:root[data-theme='rhoe']) .inner::before { background-color: #0a0a0c; }
 	:global(:root:not([data-theme='rhoe'])) .inner { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px 20px 0 0; }
 	header { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0.5rem 0 1.1rem; }
 	h2 { margin: 0; font-size: 1.1rem; font-weight: 300; letter-spacing: 0.02em; overflow-wrap: anywhere; }

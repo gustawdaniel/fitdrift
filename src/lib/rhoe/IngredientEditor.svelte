@@ -6,6 +6,7 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Send from '@lucide/svelte/icons/send-horizontal';
 	import Undo from '@lucide/svelte/icons/undo-2';
+	import { energyOf } from '../chartData';
 	import { mealTotals, toMeal, type MealDiff, type MealItem, type MealOp } from '../meal';
 	import type { FoodLog, Per100, Portion } from '../types';
 	import AmountPicker from './AmountPicker.svelte';
@@ -30,6 +31,10 @@
 	const shown = $derived(current?.id === entry.id ? current : entry);
 	const meal = $derived(toMeal(shown));
 	const totals = $derived(mealTotals(meal.items));
+	const shares = $derived.by(() => {
+		const e = energyOf(totals.kcal ?? 0, totals.protein ?? 0, totals.carbs ?? 0, totals.fat ?? 0);
+		return (['protein', 'carbs', 'fat'] as const).map((key) => ({ key, part: totals.kcal ? e[key] / totals.kcal : 0 }));
+	});
 	let canUndo = $state(false);
 	let diff = $state.raw<MealDiff | null>(null);
 	let busy = $state<'' | 'save' | 'correct'>('');
@@ -235,9 +240,14 @@
 		<button class="rh-btn bare add" onclick={startAdd}><Plus size={18} />{ui().t.addIngredient}</button>
 	{/if}
 
-	<p class="total rh-num"><span>{ui().t.total}</span><span>{ui().num(totals.kcal)} kcal</span>
-		{#each ['protein', 'carbs', 'fat'] as const as m (m)}<span class="{m}-c">{label(m)} {ui().num(totals[m], 1)} {unit[m]}</span>{/each}
-	</p>
+	<!-- koryto to cały posiłek; niewypełniony koniec to kalorie, których makra nie tłumaczą -->
+	<div class="total rh-num">
+		<div class="shares" style:grid-template-columns={shares.map((m) => `minmax(max-content, ${Math.max(m.part, 0.001)}fr)`).join(' ')}>
+			{#each shares as m (m.key)}<span class="{m.key}-c">{label(m.key)}<b>{ui().num(totals[m.key], 1)} {unit[m.key]}</b></span>{/each}
+		</div>
+		<div class="trough" aria-hidden="true"><div>{#each shares as m (m.key)}<i class={m.key} style:width="{m.part * 100}%"></i>{/each}</div></div>
+		<p><span>{ui().t.total}</span><strong>{ui().num(totals.kcal)} kcal</strong></p>
+	</div>
 </div>
 
 <style>
@@ -261,5 +271,18 @@
 	.values { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
 	.values input { padding: 0.5rem; }
 	.add { align-self: flex-start; padding-left: 0; }
-	.total { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0; padding-top: 0.7rem; border-top: 1px solid var(--grid); font-size: 0.9rem; }
+	.total { padding-top: 0.9rem; border-top: 1px solid var(--grid); font-size: 0.9rem; }
+	.shares { display: grid; gap: 0.6rem; font-size: 0.82rem; }
+	.shares span { white-space: nowrap; }
+	.shares b { display: block; color: var(--text-1); font-size: 0.95rem; }
+	.trough { margin: 0.45rem 0 0.6rem; padding: 3px; background: var(--track); border-radius: 4px; }
+	.trough div { display: flex; height: 14px; mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%); }
+	.trough i { height: 100%; transition: width 0.4s; }
+	.trough .protein { background: var(--protein); }
+	.trough .carbs { background: var(--carbs); }
+	.trough .fat { background: var(--fat); }
+	:global(:root[data-theme='rhoe']) .trough { margin-inline: 5px; background: #000; border-radius: 0; box-shadow: inset 0 0 0 1px #ffffff2e; transform: skewX(-24deg); }
+	.total p { display: flex; justify-content: space-between; align-items: baseline; margin: 0; color: var(--text-2); }
+	.total strong { color: var(--text-1); font-size: 1.15rem; }
+	@media (prefers-reduced-motion: reduce) { .trough i { transition: none; } }
 </style>
