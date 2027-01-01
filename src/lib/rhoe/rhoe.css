@@ -30,11 +30,12 @@
 	--lit-2: #ff5263;
 	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #12231fa6, #070f0ec4 58%, #141d1ba6);
 	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
-		radial-gradient(70% 120px at 28% 0, color-mix(in srgb, var(--lit-1) 9%, transparent), transparent) top/100% 120px no-repeat,
-		radial-gradient(60% 90px at 70% 0, color-mix(in srgb, var(--lit-2) 7%, transparent), transparent) top/100% 90px no-repeat;
+		radial-gradient(46% 46px at 40% 0, color-mix(in srgb, var(--lit-2) 30%, transparent), transparent) no-repeat,
+		/* światło lasera rozlewa się po szkle i gaśnie ukośnie, średnio przy 38% wysokości */
+		linear-gradient(160deg, color-mix(in srgb, var(--lit-1) 34%, transparent), color-mix(in srgb, var(--lit-1) 23%, transparent) 9%, color-mix(in srgb, var(--lit-1) 12%, transparent) 20%, color-mix(in srgb, var(--lit-1) 4%, transparent) 31%, transparent 43%) no-repeat;
 	--pane-edge: #f1ebe82b;
 	--pane-blur: blur(18px) saturate(1.1);
-	--pane-shadow: 0 16px 44px #00000052;
+	--pane-shadow: 0 16px 44px #00000052, 0 -6px 26px -12px var(--lit-1);
 	--face: #f1ebe814;
 	--face-on: #f1ebe82b;
 	--sentence: 'Smooch Sans', system-ui, sans-serif;

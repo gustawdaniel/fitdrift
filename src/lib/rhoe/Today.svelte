@@ -82,10 +82,10 @@
 			{/each}
 		</ul>
 		<form onsubmit={(e) => (e.preventDefault(), typed.length > 2 && send(null))}>
-			<label for="what">{ui().t.describe}</label>
+			<label class="rh-sr" for="what">{ui().t.describe}</label>
 			<div class="ways">
 				{#if recording}<p class="rh-text listening" role="status">{ui().t.listening}…</p>
-				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.example} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
+				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.describe} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
 				<VoiceButton size={24} bind:recording onVoice={send} onProblem={(t) => queue.say({ text: t, bad: true })} />
 				{#if typed.length > 2}<button class="rh-btn main big">{ui().t.send}</button>
 				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = true)}>{ui().t.more}</button>{/if}
@@ -103,31 +103,40 @@
 {#if opened}<MealSheet entry={opened} today={data.today} onClose={() => (openId = null)} />{/if}
 
 <style>
-	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 1rem - var(--tabbar-h) - 2rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
-	.dial { flex: 1 1 0; min-height: 250px; margin: 0.7rem 0; }
-	.panel { position: relative; z-index: 1; padding: 0.9rem 1rem 0.5rem; }
+	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
+	.dial { flex: 1 1 0; min-height: 270px; margin: 0.9rem 0 1.9rem; }
+	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }
 	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-radius: 0 0 16px 16px; border-top: 0; }
 	.days .rh-btn { min-height: 48px; }
 	.days .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
 	.days .rh-btn:disabled:not(.square) { opacity: 1; }
-	.macros { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 0.9rem; padding: 0; }
-	.macros li { display: flex; flex-direction: column; gap: 0.15rem; }
+	.macros { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.6rem; padding: 0; }
+	.macros li { display: flex; flex-direction: column; gap: 0.3rem; }
 	.what { color: var(--c); font-size: 0.78rem; letter-spacing: 0.03em; }
 	.val { font-size: 0.9rem; white-space: nowrap; }
 	/* segmenty jak na cyfrowym wskaźniku paliwa */
-	.bar { height: 7px; margin-top: 0.3rem; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
+	.bar { height: 7px; margin-top: 0.4rem; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
 	.bar i { display: block; height: 100%; background: var(--c); transition: width 0.6s; }
-	label { display: block; margin-bottom: 0.4rem; font-size: 1rem; color: var(--text-1); }
 	form { margin: 0; }
 	textarea { resize: none; border-color: color-mix(in srgb, var(--text-1) 45%, transparent); }
 	.listening { flex: 1; color: var(--bad-text); }
 	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą */
-	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px; grid-auto-rows: 60px; gap: 0.5rem; align-items: stretch; }
+	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; }
-	.ways textarea { height: 100%; padding-block: 0.35rem; }
+	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
+	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
 	.big { font-size: 1.05rem; }
-	.latest { margin-top: 0.3rem; }
+	.latest { margin-top: 0.9rem; }
 	.none { padding: 0.9rem 0 0.5rem; }
+	/* niższe telefony: ostatni posiłek ma się zmieścić nad zakładkami */
+	@media (max-height: 760px) {
+		.dial { min-height: 242px; margin: 0.6rem 0 1.6rem; }
+		.panel { padding: 1.1rem 1.1rem 0.3rem; }
+		.macros { margin-bottom: 1.25rem; }
+		.ways { grid-template-columns: minmax(0, 1fr) 56px; grid-auto-rows: 56px; gap: 0.65rem; }
+		.ways textarea::placeholder { line-height: 2.5rem; }
+		.latest { margin-top: 0.45rem; }
+	}
 	@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
 </style>
