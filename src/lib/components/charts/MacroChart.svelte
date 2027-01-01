@@ -163,11 +163,11 @@
 	.halo { stroke: var(--bg); stroke-width: 5; opacity: 0.7; }
 	.goal { stroke: var(--text-1); stroke-width: 1.5; stroke-dasharray: 5 4; }
 	.goal-t { fill: var(--text-1); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
-	.legend { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
-	.legend button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.75rem; font-size: 0.85rem; }
-	.legend button[aria-pressed='false'] { color: var(--text-3); background: none; text-decoration: line-through; }
+	.legend { display: flex; flex-wrap: wrap; gap: 0 0.8rem; margin-top: 0.3rem; }
+	.legend button { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text-2); font-size: 0.82rem; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+	.legend button[aria-pressed='false'] { color: var(--text-3); text-decoration: line-through; }
 	i { width: 11px; height: 11px; border-radius: 3px; background: var(--c); border: 1.5px solid var(--c); box-sizing: border-box; }
 	i.line { --c: var(--text-1); height: 3px; border-radius: 2px; }
 	[aria-pressed='false'] i { background: none; opacity: 0.6; }
-	.note { margin-top: 0.6rem; color: var(--text-3); font-size: 0.75rem; line-height: 1.45; }
+	.note { margin-top: 0.3rem; color: var(--text-3); font-size: 0.75rem; line-height: 1.45; }
 </style>
