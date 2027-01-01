@@ -27,7 +27,7 @@ float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h
 float fbm(vec2 p){float a=0.,w=.5;for(int i=0;i<4;i++){a+=w*n(p);p=mat2(1.6,1.2,-1.2,1.6)*p;w*=.5;}return a;}
 void main(){
 	float r=length(v);
-	float a=fract(atan(v.x,v.y)/TAU+1.);           // 0 na górze, zgodnie z zegarem
+	float a=fract(atan(-v.x-1e-5,-v.y)/TAU+1.);    // 0 na dole, dalej zgodnie z zegarem
 	float b1=s.x,b2=b1+s.y,b3=b2+s.z,b4=b3+s.w;
 	float face=smoothstep(px,-px,r-${FACE.toFixed(2)});
 	// w której części jesteśmy i jak daleko do jej brzegów
@@ -79,7 +79,7 @@ void main(){
 	col+=rim*mix(vec3(.26,.25,.25)+lit*pow(max(dir.y*.5+.5,0.),3.)*1.1,c*.9+.1,eaten);
 	col+=exp(-pow((r-${(HUB - 0.022).toFixed(3)})/.007,2.))*(vec3(.18,.165,.165)+lit*max(dir.y,0.)*.35);
 	// wskazówka na końcu zjedzonej części
-	float na=b4*TAU;vec2 nd=vec2(sin(na),cos(na));
+	float na=b4*TAU;vec2 nd=-vec2(sin(na),cos(na));
 	float along=dot(v,nd),off=abs(dot(v,vec2(nd.y,-nd.x)));
 	float span=smoothstep(${(HUB - 0.05).toFixed(2)},${(HUB - 0.03).toFixed(2)},along)*smoothstep(1.13,1.11,along);
 	float wid=mix(.024,.009,(along-${HUB.toFixed(2)})/.6);

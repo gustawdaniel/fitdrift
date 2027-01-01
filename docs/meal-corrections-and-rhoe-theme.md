@@ -18,7 +18,7 @@ Decisions a maintainer needs to know.
 - **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
   Only Today and Diary have separate components, and the default theme is unchanged. The fuel
   dial is one WebGL shader with no library: the full circle is 3000 kcal
-  (more when the target is higher), a mark shows the daily target, and the coloured parts are
+  (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
 - **New tables/columns** (created at start): `meal_revisions`, `idempotency_keys`, `food_preferences`,
   `pending_meals.eaten_time/client_key/next_at`, `food_logs.logged_at`. All are removed with the account.

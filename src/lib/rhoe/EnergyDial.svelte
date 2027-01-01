@@ -5,7 +5,7 @@
 	import { useUi } from './msgs';
 
 	/**
-	 * Całe koło to 3000 kcal (więcej, gdy cel jest wyższy), a kreska „cel” pokazuje dzienny cel.
+	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to 3000 kcal (więcej, gdy cel jest wyższy), a kreska „cel” pokazuje dzienny cel.
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
@@ -27,7 +27,7 @@
 	// rysunek w skali 100: przeglądarki zaokrąglają bardzo małe pismo
 	const Z = 100;
 	const V = (FACE + 0.06) * Z;
-	const at = (part: number, r: number) => [Math.sin(part * Math.PI * 2) * r * Z, -Math.cos(part * Math.PI * 2) * r * Z];
+	const at = (part: number, r: number) => [-Math.sin(part * Math.PI * 2) * r * Z, Math.cos(part * Math.PI * 2) * r * Z];
 	const ticks = $derived(Array.from({ length: scale / 100 }, (_, i) => (i + 1) * 100).map((k) => ({ k, part: k / scale, big: k % 500 === 0 })));
 	// liczba tuż obok celu weszłaby na jego podpis
 	const labels = $derived(ticks.filter((t) => t.big && Math.abs(t.k - target) >= 150));
@@ -39,7 +39,7 @@
 		const soft = Math.min(5, (1 - filled) * 50);
 		const stops = arcs.map((a) => `${a.color} ${(a.from * 100 + 1).toFixed(1)}% ${Math.max(a.from * 100 + 1, (a.from + a.v) * 100 - 1).toFixed(1)}%`);
 		if (soft > 1) stops.push(`var(--neutral) ${(filled * 100 + soft).toFixed(1)}% ${(100 - soft).toFixed(1)}%`);
-		return `conic-gradient(${stops.join(', ')}, ${arcs[0].color})`;
+		return `conic-gradient(from 180deg, ${stops.join(', ')}, ${arcs[0].color})`;
 	});
 	const MID = ((1 + HUB) / 2) * Z;
 	const LEN = 2 * Math.PI * MID;
@@ -74,7 +74,7 @@
 			{#if !dial}
 				<circle r={FACE * Z} class="face" />
 				<circle r={MID} class="ring" stroke-width={(1 - HUB) * Z} />
-				{#each arcs as a, i (i)}<circle r={MID} fill="none" stroke={a.color} stroke-width={(1 - HUB) * Z} stroke-dasharray="{a.v * LEN} {LEN}" transform="rotate({a.from * 360 - 90})" />{/each}
+				{#each arcs as a, i (i)}<circle r={MID} fill="none" stroke={a.color} stroke-width={(1 - HUB) * Z} stroke-dasharray="{a.v * LEN} {LEN}" transform="rotate({a.from * 360 + 90})" />{/each}
 			{/if}
 			{#each ticks as t (t.k)}
 				<line x1={at(t.part, 1.045)[0]} y1={at(t.part, 1.045)[1]} x2={at(t.part, t.big ? 1.125 : 1.085)[0]} y2={at(t.part, t.big ? 1.125 : 1.085)[1]} class:big={t.big} class:on={t.part <= filled} />
