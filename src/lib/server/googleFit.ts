@@ -1,3 +1,4 @@
+import type { FitJob } from '../fitJob';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { AuthError, googleOAuthConfig, redirectUri, STATE_COOKIE } from './auth';
@@ -25,6 +26,8 @@ const HISTORY_FROM = '2014-10-01'; // start Google Fit
 const CHUNK_DAYS = 89; // Google Fit dataset:aggregate ma limit ~90 dni na jedno zapytanie
 
 export interface GoogleFitStatus {
+	/** Ostatnie pobieranie uruchomione przez użytkownika (w pamięci procesu). */
+	job: FitJob | null;
 	connected: boolean;
 	connected_at: string | null;
 	last_sync_at: string | null;
@@ -129,11 +132,12 @@ export function googleFitStatus(userId: number): GoogleFitStatus {
 	const sessions = (d.prepare('SELECT COUNT(*) AS n FROM fitness_sessions WHERE user_id = ?').get(userId) as { n: number }).n;
 	const points = (d.prepare('SELECT COUNT(*) AS n FROM fitness_points WHERE user_id = ?').get(userId) as { n: number }).n;
 	if (!row) {
-		return { connected: false, connected_at: null, last_sync_at: null, last_error: null, scopes: [], needs_upgrade: false, counts: { weights, days, sessions, points } };
+		return { job: jobs.get(userId) ?? null, connected: false, connected_at: null, last_sync_at: null, last_error: null, scopes: [], needs_upgrade: false, counts: { weights, days, sessions, points } };
 	}
 	const scopes = (row.scopes ?? GOOGLE_FIT_SCOPE).split(/\s+/).filter(Boolean);
 	const needs_upgrade = GOOGLE_FIT_SCOPES.some((s) => !scopes.includes(s));
 	return {
+		job: jobs.get(userId) ?? null,
 		connected: true,
 		connected_at: row.connected_at,
 		last_sync_at: row.last_sync_at,
@@ -815,6 +819,30 @@ export async function disconnectGoogleFit(userId: number): Promise<void> {
 	log('info', 'google_fit_disconnected', { source: 'google_fit', user_id: userId });
 }
 
+const jobs = new Map<number, FitJob>();
+
+/**
+ * Pobieranie w tle: rok danych trwa kilka minut, a proxy (Cloudflare) zrywa żądania po ok. 100 s.
+ * Jedno naraz na użytkownika; gdy jakieś trwa, zwraca null.
+ */
+export function startGoogleFitJob(userId: number, kind: 'sync' | 'history', days = 90): FitJob | null {
+	if (jobs.get(userId)?.state === 'running') return null;
+	const job: FitJob = { id: token(), kind, state: 'running', summary: null, history: null, error: null };
+	jobs.set(userId, job);
+	void (async () => {
+		try {
+			if (kind === 'history') job.history = await syncGoogleFitHistory(userId);
+			else job.summary = await syncGoogleFitWeights(userId, days);
+			job.state = 'done';
+		} catch (err) {
+			job.error = err instanceof Error ? err.message : 'Błąd synchronizacji Google Fit.';
+			job.state = 'failed';
+			if (kind === 'history') log('warn', 'google_fit_history_failed', { source: 'google_fit', user_id: userId, error: job.error });
+		}
+	})();
+	return job;
+}
+
 let timer: ReturnType<typeof setInterval> | null = null;
 let running = false;
 
@@ -831,6 +859,7 @@ async function syncAllDue(): Promise<void> {
 			)
 			.all(cutoff) as { user_id: number }[];
 		for (const r of rows) {
+			if (jobs.get(r.user_id)?.state === 'running') continue;
 			try {
 				await syncGoogleFitWeights(r.user_id, 14);
 			} catch {

@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { disconnectGoogleFit, googleFitStatus, syncGoogleFitHistory, syncGoogleFitWeights } from '../../../lib/server/googleFit';
+import { disconnectGoogleFit, googleFitStatus, startGoogleFitJob } from '../../../lib/server/googleFit';
 
 export function GET({ locals }) {
 	return json({ status: googleFitStatus(locals.user!.id) });
@@ -18,13 +18,10 @@ export async function POST({ request, locals }) {
 	} catch {
 		// domyślne 90 dni
 	}
-	try {
-		if (history) return json({ ok: true, history: await syncGoogleFitHistory(uid), status: googleFitStatus(uid) });
-		const summary = await syncGoogleFitWeights(uid, days);
-		return json({ ok: true, ...summary, status: googleFitStatus(uid) });
-	} catch (err) {
-		return json({ error: err instanceof Error ? err.message : 'Błąd synchronizacji Google Fit.', status: googleFitStatus(uid) }, { status: 400 });
-	}
+	if (!googleFitStatus(uid).connected) return json({ error: 'Google Fit nie jest połączone.' }, { status: 400 });
+	const job = startGoogleFitJob(uid, history ? 'history' : 'sync', days);
+	if (!job) return json({ error: 'Pobieranie z Google Fit już trwa. Poczekaj, aż się skończy.' }, { status: 409 });
+	return json({ ok: true, job }, { status: 202 });
 }
 
 export async function DELETE({ locals }) {

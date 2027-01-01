@@ -10,5 +10,6 @@ export function load({ url, locals }) {
 	const raw = url.searchParams.get('n');
 	const n = raw == null ? 90 : Number(raw);
 	const days = (RANGES as readonly number[]).includes(n) ? n : 90;
-	return { today, days, ranges: RANGES, connected: googleFitStatus(uid).connected, story: activityStory(uid, today, days) };
+	const { connected, job } = googleFitStatus(uid);
+	return { today, days, ranges: RANGES, connected, job, story: activityStory(uid, today, days) };
 }

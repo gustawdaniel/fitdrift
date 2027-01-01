@@ -1,6 +1,6 @@
 import { redirect } from '@sveltejs/kit';
 import { AuthError, createSession, finishGoogleLogin, oauthPurpose, publicOrigin } from '../../../../lib/server/auth';
-import { finishGoogleFitConnect, syncGoogleFitWeights } from '../../../../lib/server/googleFit';
+import { finishGoogleFitConnect, startGoogleFitJob } from '../../../../lib/server/googleFit';
 import { log } from '../../../../lib/server/log';
 
 export async function GET({ url, request, cookies, locals }) {
@@ -11,13 +11,9 @@ export async function GET({ url, request, cookies, locals }) {
 		let target: string;
 		try {
 			await finishGoogleFitConnect(cookies, origin, url.searchParams, locals.user.id);
-			try {
-				const s = await syncGoogleFitWeights(locals.user.id, 90);
-				target = `/settings?fit=connected&weights=${s.weights}&days=${s.days}&sessions=${s.sessions}`;
-			} catch {
-				// połączenie zapisane, błąd pierwszego pobrania jest już w last_error
-				target = '/settings?fit=connected';
-			}
+			// pierwsze pobranie idzie w tle, jego postęp pokazują Ustawienia
+			startGoogleFitJob(locals.user.id, 'sync', 90);
+			target = '/settings?fit=connected';
 		} catch (err) {
 			if (!(err instanceof AuthError)) log('error', 'google_fit_connect_failed', { source: 'google_fit', user_id: locals.user.id, error: err });
 			const msg = err instanceof AuthError ? err.message : 'Nie udało się połączyć z Google Fit.';

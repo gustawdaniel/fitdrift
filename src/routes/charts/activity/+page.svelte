@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
-	import { readJson } from '../../../lib/http';
+	import { followFitJob, runFitJob, type FitJob } from '../../../lib/fitJob';
 	import { num } from '../../../lib/components/charts/format';
 	import DayRace from '../../../lib/components/charts/fit/DayRace.svelte';
 	import DayTape from '../../../lib/components/charts/fit/DayTape.svelte';
@@ -27,20 +28,25 @@
 	const hour = $derived(Number(new Date().toLocaleString('en-GB', { timeZone: 'Europe/Warsaw', hour: '2-digit', hourCycle: 'h23' })));
 	let busy = $state(false);
 	let message = $state('');
-	async function history() {
+	const FAILED = 'Nie udało się pobrać historii';
+	async function track(run: () => Promise<FitJob>) {
 		busy = true;
-		message = '';
+		message = 'Pobieram dane w tle. Może to potrwać kilka minut, możesz w tym czasie zamknąć stronę.';
 		try {
-			const res = await fetch('/api/google-fit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ history: true }) });
-			const r = (await readJson(res, 'Nie udało się pobrać historii')) as { history: { days: number; sessions: number; failed: number } };
-			message = `Pobrano ${num(r.history.days)} dni i ${num(r.history.sessions)} sesji.${r.history.failed ? ` Nie udało się pobrać części okresów (${r.history.failed}), spróbuj ponownie.` : ''}`;
+			const { history: h } = await run();
+			message = h ? `Pobrano ${num(h.days)} dni i ${num(h.sessions)} sesji.${h.failed ? ` Nie udało się pobrać części okresów (${h.failed}), spróbuj ponownie.` : ''}` : 'Pobrano najnowsze dane.';
 			await invalidateAll();
 		} catch (e) {
-			message = e instanceof Error ? e.message : 'Nie udało się pobrać historii';
+			message = e instanceof Error ? e.message : FAILED;
 		} finally {
 			busy = false;
 		}
 	}
+	const history = () => track(() => runFitJob({ history: true }, FAILED));
+	onMount(() => {
+		const job = data.job;
+		if (job?.state === 'running') void track(() => followFitJob(job.id, FAILED));
+	});
 </script>
 
 <svelte:head><title>FitDrift — Ruch i sen</title></svelte:head>
@@ -77,7 +83,7 @@
 
 	{#if data.connected}
 		<section class="card more">
-			<button onclick={history} disabled={busy}><History size={16} />{busy ? 'Pobieram historię…' : 'Pobierz całą historię z Google Fit'}</button>
+			<button onclick={history} disabled={busy}><History size={16} />{busy ? 'Pobieram…' : 'Pobierz całą historię z Google Fit'}</button>
 			{#if message}<p class="muted" role="status">{message}</p>{/if}
 		</section>
 	{/if}

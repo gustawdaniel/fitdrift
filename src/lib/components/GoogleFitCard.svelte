@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
+	import { followFitJob, runFitJob, type FitJob } from '../fitJob';
 	import { readJson } from '../http';
 	import Activity from '@lucide/svelte/icons/activity';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -11,6 +13,7 @@
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 
 	interface FitStatus {
+		job: FitJob | null;
 		connected: boolean;
 		connected_at: string | null;
 		last_sync_at: string | null;
@@ -23,46 +26,39 @@
 	let { status, onError }: { status: FitStatus; onError: (e: unknown) => void } = $props();
 
 	let busy = $state(false);
+	let loading = $state(false);
 	let armed = $state(false);
 	let note = $state<{ kind: 'good' | 'bad'; text: string } | null>(null);
 
 	const fitParam = $derived(page.url.searchParams.get('fit'));
-	const fitWeights = $derived(page.url.searchParams.get('weights'));
-	const fitDays = $derived(page.url.searchParams.get('days'));
-	const fitSessions = $derived(page.url.searchParams.get('sessions'));
 	const fitError = $derived(page.url.searchParams.get('fit_error'));
 
 	const when = (iso: string | null) =>
 		iso ? new Date(iso).toLocaleString('pl-PL', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'jeszcze nie';
 
-	async function sync(days = 90) {
+	const FAILED = 'Nie udało się pobrać danych z Google Fit';
+	async function track(run: () => Promise<FitJob>) {
 		busy = true;
+		loading = true;
 		note = null;
 		try {
-			const res = await fetch('/api/google-fit', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ days })
-			});
-			const d = (await readJson(res, 'Nie udało się pobrać danych z Google Fit')) as {
-				weights: number;
-				days: number;
-				sessions: number;
-				points: number;
-			};
-			note = {
-				kind: 'good',
-				text: `Zsynchronizowano (${days} dni): ${d.weights} wag, ${d.days} dni metryk, ${d.sessions} sesji, ${d.points.toLocaleString('pl-PL')} surowych punktów.`
-			};
-			await invalidateAll();
+			const { summary: d, history: h } = await run();
+			if (d) note = { kind: 'good', text: `Zsynchronizowano: ${d.weights} wag, ${d.days} dni metryk, ${d.sessions} sesji, ${d.points.toLocaleString('pl-PL')} surowych punktów.` };
+			else if (h) note = { kind: 'good', text: `Pobrano całą historię: ${h.days} dni i ${h.sessions} sesji.` };
 		} catch (e) {
 			note = { kind: 'bad', text: e instanceof Error ? e.message : 'Błąd synchronizacji' };
 			onError(e);
-			await invalidateAll();
 		} finally {
-			busy = false;
+			await invalidateAll();
+			busy = loading = false;
 		}
 	}
+	const sync = (days: number) => track(() => runFitJob({ days }, FAILED));
+	// pobieranie mogło ruszyć przed wejściem na stronę, np. zaraz po połączeniu konta
+	onMount(() => {
+		const job = status.job;
+		if (job?.state === 'running') void track(() => followFitJob(job.id, FAILED));
+	});
 
 	async function disconnect() {
 		if (!armed) {
@@ -95,7 +91,7 @@
 		<p class="banner bad" role="alert"><TriangleAlert size={15} />{fitError}</p>
 	{:else if fitParam === 'connected' && !note}
 		<p class="banner good" role="status">
-			<CircleCheck size={15} />Połączono z Google Fit{#if fitWeights != null}{' '}· {fitWeights} wag, {fitDays ?? 0} dni metryk, {fitSessions ?? 0} sesji{/if}.
+			<CircleCheck size={15} />Połączono z Google Fit.
 		</p>
 	{/if}
 
@@ -104,6 +100,8 @@
 			{#if note.kind === 'good'}<CircleCheck size={15} />{:else}<TriangleAlert size={15} />{/if}{note.text}
 		</p>
 	{/if}
+
+	{#if loading}<p class="lead" role="status">Pobieram dane w tle. Może to potrwać kilka minut, możesz w tym czasie zamknąć stronę.</p>{/if}
 
 	{#if status.connected}
 		<div class="meta">

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db, deleteUserData, fitnessPointsRange, fitnessPointTypes, fitnessRange, weightSeries } from './db';
-import { extractDailyWeights, GOOGLE_FIT_SCOPES, googleFitStatus, parseAggregateBuckets, syncGoogleFitWeights } from './googleFit';
+import { extractDailyWeights, GOOGLE_FIT_SCOPES, googleFitStatus, parseAggregateBuckets, startGoogleFitJob, syncGoogleFitWeights } from './googleFit';
 
 let uid: number;
 
@@ -157,6 +157,15 @@ describe('Google Fit sync', () => {
 		expect(fitnessPointTypes(uid)).toHaveLength(3);
 		expect(fitnessPointsRange(uid, '2026-12-01', '2027-01-01', 'com.google.body.fat.percentage')).toHaveLength(1);
 		expect(googleFitStatus(uid)).toMatchObject({ connected: true, needs_upgrade: false, counts: { weights: 1, days: 1, sessions: 2, points: 3 } });
+	});
+
+	it('pobieranie w tle: jedno naraz, a błąd trafia do statusu', async () => {
+		const other = 987654;
+		const job = startGoogleFitJob(other, 'history')!;
+		expect(job.state).toBe('running');
+		expect(startGoogleFitJob(other, 'sync')).toBeNull();
+		await vi.waitFor(() => expect(googleFitStatus(other).job).toMatchObject({ id: job.id, state: 'failed', error: 'Google Fit nie jest połączone.' }));
+		expect(startGoogleFitJob(other, 'sync')).not.toBeNull();
 	});
 
 	it('zapisuje czytelny błąd przy invalid_grant i czyści wszystkie tabele przy deleteUserData', async () => {
