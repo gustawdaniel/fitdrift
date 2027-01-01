@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import RhoeInsights from '../../lib/rhoe/Insights.svelte';
 	import GoalChart from '../../lib/components/GoalChart.svelte';
 	import WeightChart from '../../lib/components/WeightChart.svelte';
 	import MacroHourChart from '../../lib/components/MacroHourChart.svelte';
@@ -63,9 +62,6 @@
 	<title>FitDrift — Wykresy</title>
 </svelte:head>
 
-{#if data.theme === 'rhoe'}
-<RhoeInsights {data} />
-{:else}
 <main>
 	<header class="page-head">
 		<h1><span class="logo"><ChartColumn size={18} strokeWidth={2.25} /></span>Wykresy</h1>
@@ -139,7 +135,6 @@
 		<WeightChart weights={data.weights} goal={data.settings.goal_weight} />
 	</section>
 </main>
-{/if}
 
 <style>
 	.card-title :global(.kcal-c) { color: var(--kcal); }

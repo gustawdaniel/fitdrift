@@ -15,8 +15,8 @@ Decisions a maintainer needs to know.
 - **Offline outbox.** The Rhoe views store a meal in IndexedDB first and send it second. It is sent when
   the app is open; browsers such as Firefox have no Background Sync.
 - **Voice** is recorded in the browser and sent as 16 kHz WAV, because Web Speech isn't available in Firefox.
-- **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Settings follows.
-  Today, Diary and Charts have separate components, and the default theme is unchanged. The fuel
+- **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
+  Only Today and Diary have separate components, and the default theme is unchanged. The fuel
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
