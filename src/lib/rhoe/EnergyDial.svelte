@@ -9,7 +9,7 @@
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** dopisek pod liczbami, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** dopisek pod liczbami, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali i celu w środku, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
@@ -91,7 +91,7 @@
 			{#if !small}<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>{/if}
 			<strong>{ui().num(kcal)}</strong>
 			{#if error >= 1}<span class="error">±{ui().num(error)}</span>{/if}
-			<span>/ {ui().num(target)} kcal</span>
+			{#if !small}<span>/ {ui().num(target)} kcal</span>{/if}
 			{#if caption}<span class="caption">{caption}</span>{/if}
 		</div>
 	</div>

@@ -13,4 +13,4 @@
 	]);
 </script>
 
-<Tiles {tiles} label={ui().t.weekGoals} note={summary.of ? ui().t.weekNote : ui().t.weekNoteToday} />
+<Tiles {tiles} label={ui().t.weekGoals} note={summary.of ? undefined : ui().t.weekNoteToday} />
