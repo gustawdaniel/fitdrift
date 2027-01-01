@@ -83,8 +83,7 @@
 			{#if target > 0}
 				{@const [x1, y1] = at(target / scale, HUB + 0.01)}
 				{@const [x2, y2] = at(target / scale, 1.09)}
-				<!-- neon z trzech kresek zamiast filtra, żeby nic nie rozmywało się przy każdej klatce -->
-				{#each ['haze', 'halo', 'goal'] as c (c)}<line {x1} {y1} {x2} {y2} class={c} />{/each}
+				<line {x1} {y1} {x2} {y2} class="goal" />
 				{#if !small}<text x={at(target / scale, 1.222)[0]} y={at(target / scale, 1.222)[1]} class="goal">{ui().t.goal}</text>{/if}
 			{/if}
 		</svg>
@@ -116,10 +115,7 @@
 	text.on { fill: var(--text-1); }
 	/* cały zakres niepewności */
 	.span { fill: none; stroke: #ff5a68; stroke-width: 2.4; }
-	line:is(.haze, .halo, .goal) { stroke: #2bff88; stroke-linecap: round; }
-	line.haze { stroke-width: 13; stroke-opacity: 0.13; }
-	line.halo { stroke-width: 7; stroke-opacity: 0.28; }
-	line.goal { stroke: #7dffb5; stroke-width: 2.6; }
+	line.goal { stroke: #7dffb5; stroke-width: 2.6; filter: drop-shadow(0 0 1.5px #2bff88) drop-shadow(0 0 5px #2bff88); }
 	text.goal { fill: #5dffa3; font-weight: 500; font-size: 9.4px; }
 	.full { width: 1.5em; margin-bottom: 0.25em; color: var(--text-3); line-height: 0; }
 	.full.on { color: var(--kcal); }
