@@ -9,6 +9,7 @@ and query your diary from Claude or any other MCP client.
   <img src="docs/screenshots/diary.png" width="200" alt="Daily diary: calories and macros">
   <img src="docs/screenshots/meals.png" width="200" alt="Adding meals by text, photo or barcode">
   <img src="docs/screenshots/charts.png" width="200" alt="Charts: macros by time of day, calories, weight">
+  <img src="docs/screenshots/rhoe.jpg" width="200" alt="Optional Rhoe theme: the day as a fuel gauge">
   <img src="docs/screenshots/mcp.png" width="200" alt="Connecting an AI agent over MCP">
 </p>
 
