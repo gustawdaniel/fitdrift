@@ -3,7 +3,7 @@
 	import { dayName, MACROS, num, type MacroKey } from './format';
 
 	interface Day { date: string; kcal: number; protein: number; carbs: number; fat: number; entries: number }
-	let { series, today, targets, onOpen }: { series: Day[]; today: string; targets: Record<MacroKey, number | null>; onOpen: (date: string) => void } = $props();
+	let { series, today, targets }: { series: Day[]; today: string; targets: Record<MacroKey, number | null> } = $props();
 	type Mix = [number, number, number];
 	function mix(d: Record<MacroKey, number>): Mix | null {
 		const e = [d.protein * 4, d.carbs * 4, d.fat * 9];
@@ -90,7 +90,6 @@
 {#if shown}
 	<div class="read">
 		<p><span>{one ? dayName(one.d.date) : 'Średnio'}</span>{#each MACROS as m, i (m.key)}<b><i style:background="var(--{m.key})"></i>{num(shown[i] * 100)}%</b>{/each}</p>
-		{#if one}<button type="button" onclick={() => onOpen(one.d.date)}>Otwórz dzień</button>{/if}
 	</div>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<svg viewBox="{-PAD} {-PAD} {S + PAD * 2} {TALL + PAD * 2}" tabindex="0" role="slider" aria-label="Proporcje makr" aria-valuemin={0} aria-valuemax={points.length - 1} aria-valuenow={picked ?? 0} aria-valuetext="{one ? one.d.date : 'średnio'}: białko {num(shown[0] * 100)}%, węgle {num(shown[1] * 100)}%, tłuszcz {num(shown[2] * 100)}%" onpointerdown={point} onpointermove={point} onkeydown={keys}>
@@ -121,7 +120,6 @@
 	.read p { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.8rem; font-variant-numeric: tabular-nums; }
 	.read span { color: var(--text-2); font-size: 0.88rem; }
 	.read b { display: inline-flex; align-items: center; gap: 0.35rem; }
-	.read button { flex: none; min-height: 44px; }
 	i { width: 9px; height: 9px; border-radius: 3px; }
 	svg { display: block; width: 100%; max-width: 480px; margin: 0 auto; cursor: pointer; touch-action: manipulation; overflow: visible; }
 	line { stroke-width: 0.7; opacity: 0.35; }

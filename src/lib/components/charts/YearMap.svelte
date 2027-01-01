@@ -2,7 +2,7 @@
 	/** Kalendarz: kratka na dzień, kolumna na tydzień. Im jaśniejsza, tym więcej kcal; pusta ramka = brak wpisów, nie zero. */
 	import { dayName, num } from './format';
 
-	let { days, today, onOpen }: { days: { date: string; kcal: number; entries: number }[]; today: string; onOpen: (date: string) => void } = $props();
+	let { days, today }: { days: { date: string; kcal: number; entries: number }[]; today: string } = $props();
 	const STEPS = [20, 38, 58, 78, 100];
 	let width = $state(340);
 	const LEFT = 22;
@@ -41,7 +41,6 @@
 
 <div class="read">
 	<p>{#if day}<b>{dayName(day.date)}</b> {day.entries ? `${num(day.kcal)} kcal` : 'brak wpisów'}{:else}<b>{logged.length}</b> dni z wpisami z ostatnich {shown.length}{/if}</p>
-	{#if day}<button type="button" onclick={() => onOpen(day.date)}>Otwórz dzień</button>{/if}
 </div>
 <div bind:clientWidth={width}>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
@@ -64,7 +63,6 @@
 	p { margin: 0; }
 	.read { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-bottom: 0.6rem; color: var(--text-2); font-size: 0.95rem; }
 	b { color: var(--text-1); }
-	button { min-height: 44px; }
 	svg { display: block; touch-action: manipulation; cursor: pointer; }
 	svg, svg:focus-visible { outline: none !important; }
 	text { fill: var(--text-3); font-size: 11px; }

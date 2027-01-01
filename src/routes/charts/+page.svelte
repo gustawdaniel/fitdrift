@@ -115,11 +115,11 @@
 	{#if data.more}
 		<section class="card">
 			<h2 class="card-title"><Flame size={17} class="kcal-c" />Kalorie i makra</h2>
-			<MacroChart series={data.series} today={data.today} {targets} onOpen={openDay} />
+			<MacroChart series={data.series} today={data.today} {targets} />
 		</section>
 		<section class="card">
 			<h2 class="card-title"><Grid size={17} />Kalendarz</h2>
-			<YearMap days={data.more.year} today={data.today} onOpen={openDay} />
+			<YearMap days={data.more.year} today={data.today} />
 		</section>
 		{#if data.more.meals.length}
 			<section class="card">
@@ -154,7 +154,7 @@
 			</section>
 			<section class="card">
 				<h2 class="card-title"><Triangle size={17} />Trójkąt makr</h2>
-				<MacroTriangle series={data.series} today={data.today} {targets} onOpen={openDay} />
+				<MacroTriangle series={data.series} today={data.today} {targets} />
 			</section>
 			<section class="card">
 				<h2 class="card-title"><Pill size={17} />Witaminy i minerały</h2>

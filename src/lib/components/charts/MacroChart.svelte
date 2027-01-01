@@ -7,13 +7,11 @@
 	let {
 		series,
 		today,
-		targets,
-		onOpen
+		targets
 	}: {
 		series: Day[];
 		today: string;
 		targets: Record<'kcal' | MacroKey, number | null>;
-		onOpen: (date: string) => void;
 	} = $props();
 
 	let on = $state<Record<MacroKey, boolean>>({ protein: true, carbs: true, fat: true });
@@ -103,7 +101,6 @@
 		<p class="cap">{day ? dayName(day.d.date) : 'Średnio dziennie'}{#if day && avg != null}<span> średnio {num(avg)}</span>{/if}</p>
 		<p class="big">{#if day && !day.d.entries}<small>brak wpisów</small>{:else}{num(day ? day.total : avg)} <small>{what}</small>{/if}</p>
 	</div>
-	{#if day}<button type="button" onclick={() => onOpen(day.d.date)}>Otwórz dzień</button>{/if}
 </div>
 
 <div class="plot" bind:clientWidth={width}>
@@ -150,7 +147,6 @@
 	.cap span { margin-left: 0.5rem; color: var(--text-3); }
 	.big { font-size: 2rem; line-height: 1.25; font-variant-numeric: tabular-nums; }
 	.big small { font-size: 0.95rem; color: var(--text-2); }
-	.read button { flex: none; min-height: 44px; }
 	svg { display: block; touch-action: pan-y; cursor: pointer; }
 	svg, svg:focus-visible { outline: none !important; } /* wybrany dzień jest wskaźnikiem fokusu */
 	text { fill: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
