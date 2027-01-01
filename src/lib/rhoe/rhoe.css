@@ -29,17 +29,22 @@
 	--lit-1: #ff1428;
 	--lit-2: #ff5263;
 	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #12231fa6, #070f0ec4 58%, #141d1ba6);
-	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
-		radial-gradient(46% 46px at 40% 0, color-mix(in srgb, var(--lit-2) 30%, transparent), transparent) no-repeat,
-		/* światło lasera rozlewa się po szkle i gaśnie ukośnie, średnio przy 38% wysokości */
-		linear-gradient(160deg, color-mix(in srgb, var(--lit-1) 34%, transparent), color-mix(in srgb, var(--lit-1) 23%, transparent) 9%, color-mix(in srgb, var(--lit-1) 12%, transparent) 20%, color-mix(in srgb, var(--lit-1) 4%, transparent) 31%, transparent 43%) no-repeat;
 	--pane-edge: #f1ebe82b;
 	--pane-blur: blur(18px) saturate(1.1);
-	--pane-shadow: 0 16px 44px #00000052, 0 -6px 26px -12px var(--lit-1);
 	--face: #f1ebe814;
 	--face-on: #f1ebe82b;
 	--sentence: 'Smooch Sans', system-ui, sans-serif;
 	--tabbar-h: 3.5rem;
+}
+/* --glow: siła światła na szkle. Karty wykresów i ustawień stoją jedna pod drugą, więc świecą słabiej. */
+:root[data-theme='rhoe'] { --glow: 1; }
+:root[data-theme='rhoe'] .card { --glow: 0.55; }
+:root[data-theme='rhoe'], :root[data-theme='rhoe'] .card {
+	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
+		radial-gradient(46% 46px at 40% 0, color-mix(in srgb, var(--lit-2) calc(30% * var(--glow)), transparent), transparent) no-repeat,
+		/* światło lasera rozlewa się po szkle i gaśnie ukośnie, średnio przy 38% wysokości */
+		linear-gradient(160deg, color-mix(in srgb, var(--lit-1) calc(34% * var(--glow)), transparent), color-mix(in srgb, var(--lit-1) calc(23% * var(--glow)), transparent) 9%, color-mix(in srgb, var(--lit-1) calc(12% * var(--glow)), transparent) 20%, color-mix(in srgb, var(--lit-1) calc(4% * var(--glow)), transparent) 31%, transparent 43%) no-repeat;
+	--pane-shadow: 0 16px 44px #00000052, 0 -6px 26px -12px color-mix(in srgb, var(--lit-1) calc(100% * var(--glow)), transparent);
 }
 :root[data-theme='rhoe'] body { font-family: Oxanium, system-ui, sans-serif; font-weight: 300; letter-spacing: 0.01em; background: var(--bg); }
 /* głębia i ziarno za każdą stroną; nie animowane, więc nic nie kosztuje po narysowaniu */
