@@ -23,7 +23,7 @@ const IDLE_MS = 60_000;
 const VERT = `attribute vec2 p;varying vec2 v;void main(){v=p*${(FACE + 0.06).toFixed(2)};gl_Position=vec4(p,0.,1.);}`;
 const FRAG = `
 precision highp float;
-varying vec2 v;uniform float t,flash,px,nd;uniform vec4 s;
+varying vec2 v;uniform float t,flash,px;uniform vec4 s;
 const float TAU=6.2831853;
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -81,8 +81,8 @@ void main(){
 	float eaten=fuel*smoothstep(0.,.04,a)*smoothstep(0.,.04,b4-a);
 	col+=rim*mix(vec3(.26,.25,.25)+lit*pow(max(dir.y*.5+.5,0.),3.)*1.1,c*.9+.1,eaten);
 	col+=exp(-pow((r-${(HUB - 0.022).toFixed(3)})/.007,2.))*(vec3(.18,.165,.165)+lit*max(dir.y,0.)*.35);
-	// wskazówka drga wokół końca zjedzonej części
-	float na=nd*TAU;vec2 dn=-vec2(sin(na),cos(na));
+	// wskazówka na końcu zjedzonej części
+	float na=b4*TAU;vec2 dn=-vec2(sin(na),cos(na));
 	float along=dot(v,dn),off=abs(dot(v,vec2(dn.y,-dn.x)));
 	float span=smoothstep(${(HUB - 0.05).toFixed(2)},${(HUB - 0.03).toFixed(2)},along)*smoothstep(1.13,1.11,along);
 	float wid=mix(.024,.009,(along-${HUB.toFixed(2)})/.6);
@@ -97,7 +97,7 @@ void main(){
 export function createDial(canvas: HTMLCanvasElement, still: boolean): Dial {
 	const gl = canvas.getContext('webgl', { alpha: true, antialias: false, powerPreference: 'low-power' })!;
 	if (!gl) throw new Error('WebGL niedostępny');
-	let at: Record<'t' | 'flash' | 'px' | 's' | 'nd', WebGLUniformLocation | null>;
+	let at: Record<'t' | 'flash' | 'px' | 's', WebGLUniformLocation | null>;
 	function setup() {
 		const prog = gl.createProgram()!;
 		for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
@@ -114,7 +114,7 @@ export function createDial(canvas: HTMLCanvasElement, still: boolean): Dial {
 		const p = gl.getAttribLocation(prog, 'p');
 		gl.enableVertexAttribArray(p);
 		gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0);
-		at = { t: gl.getUniformLocation(prog, 't'), flash: gl.getUniformLocation(prog, 'flash'), px: gl.getUniformLocation(prog, 'px'), s: gl.getUniformLocation(prog, 's'), nd: gl.getUniformLocation(prog, 'nd') };
+		at = { t: gl.getUniformLocation(prog, 't'), flash: gl.getUniformLocation(prog, 'flash'), px: gl.getUniformLocation(prog, 'px'), s: gl.getUniformLocation(prog, 's') };
 	}
 	setup();
 
@@ -138,8 +138,10 @@ export function createDial(canvas: HTMLCanvasElement, still: boolean): Dial {
 		gl.uniform1f(at.t, time);
 		gl.uniform1f(at.flash, (1 - burst) * burst * 4);
 		gl.uniform1f(at.px, (FACE * 2.1) / canvas.width);
-		gl.uniform4f(at.s, ...now);
-		gl.uniform1f(at.nd, Math.min(1, Math.max(0, now[0] + now[1] + now[2] + now[3] + offset)));
+		// makra rozciągają się razem ze wskazówką, więc ich proporcje zostają
+		const sum = now[0] + now[1] + now[2] + now[3];
+		const k = sum > 0 ? Math.min(1, Math.max(0, sum + offset)) / sum : 1;
+		gl.uniform4f(at.s, now[0] * k, now[1] * k, now[2] * k, now[3] * k);
 		gl.drawArrays(gl.TRIANGLES, 0, 3);
 	}
 	function frame(ms: number) {

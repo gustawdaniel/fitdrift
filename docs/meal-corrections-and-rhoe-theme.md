@@ -21,7 +21,8 @@ Decisions a maintainer needs to know.
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
-- **Needle.** On Today it trembles within the typical error of the day's energy, in the weekly diary it stands still; the number and the coloured parts stay still.
+- **Needle.** On Today and in the day view the needle and the coloured parts tremble within the typical error of the day's
+  energy, in the weekly diary they stand still. The number never moves.
   Each ingredient keeps its error in `error` (0.25 = ±25%), set when it is estimated; older rows get it from their source.
   Errors add up within a meal and partly cancel between meals (`src/lib/uncertainty.ts`). Motion is in
   `src/lib/rhoe/needle.ts`: random steps, more often up, bouncing off the end of the range. It is off with reduced motion.
@@ -37,6 +38,10 @@ Decisions a maintainer needs to know.
   Measured energy of snacks was mostly 0 to 14% above the label ([PMC3605747](https://pmc.ncbi.nlm.nih.gov/articles/PMC3605747)),
   a spread of about ±7%. The remaining figures are our choice. The model marks an ingredient as `weighed` only when its
   weight was given or shows on a kitchen scale.
+- **Day view (Rhoe theme).** `/diary/<date>` shows one day: dial, tiles, a chart, a few facts and the meals. The chart
+  stacks energy meal by meal over the middle half of the person's previous 28 days, counting only days where every meal
+  has a time and at least five of them (`src/lib/dayCourse.ts`). A difference smaller than the estimates' error is
+  reported as similar. Meals without a time are left out of the chart and counted below it.
 - **Diary by week (Rhoe theme).** `/diary` shows one week from Monday, with arrows; `?w=` takes any date in it.
   The dial shows the average day and the tiles count days on target (`src/lib/week.ts`). Only finished days
   with entries count. The same tiles are left out of Charts in this theme.

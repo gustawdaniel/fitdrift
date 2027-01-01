@@ -9,7 +9,7 @@ const DAY = 86_400_000;
 export const shiftDate = (date: string, n: number) => new Date(Date.parse(`${date}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
 export const mondayOf = (date: string) => shiftDate(date, -((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7));
 
-const met = (d: DaySum, m: Metric, t: Targets) => t[m] == null || (m === 'protein' ? d[m] >= t[m] : d[m] <= t[m]);
+export const met = (d: Record<Metric, number>, m: Metric, t: Targets) => t[m] == null || (m === 'protein' ? d[m] >= t[m] : d[m] <= t[m]);
 
 /**
  * Liczą się tylko zakończone dni z wpisami: pusty dzień to brak danych, nie zero, a dzisiejszy jeszcze trwa.
