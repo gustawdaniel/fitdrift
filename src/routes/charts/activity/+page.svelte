@@ -29,12 +29,13 @@
 	let busy = $state(false);
 	let message = $state('');
 	const FAILED = 'Nie udało się pobrać historii';
+	const progress = (share: number) => (message = `Pobieram dane w tle${share ? ` (${Math.floor(share * 100)}%)` : ''}. Może to potrwać kilkanaście minut, możesz w tym czasie zamknąć stronę.`);
 	async function track(run: () => Promise<FitJob>) {
 		busy = true;
-		message = 'Pobieram dane w tle. Może to potrwać kilka minut, możesz w tym czasie zamknąć stronę.';
+		progress(0);
 		try {
 			const { history: h } = await run();
-			message = h ? `Pobrano ${num(h.days)} dni i ${num(h.sessions)} sesji.${h.failed ? ` Nie udało się pobrać części okresów (${h.failed}), spróbuj ponownie.` : ''}` : 'Pobrano najnowsze dane.';
+			message = h ? `Pobrano ${num(h.days)} dni, ${num(h.sessions)} sesji i ${num(h.points)} pomiarów.${h.failed ? ` Nie udało się pobrać części okresów (${h.failed}), spróbuj ponownie.` : ''}` : 'Pobrano najnowsze dane.';
 			await invalidateAll();
 		} catch (e) {
 			message = e instanceof Error ? e.message : FAILED;
@@ -42,10 +43,10 @@
 			busy = false;
 		}
 	}
-	const history = () => track(() => runFitJob({ history: true }, FAILED));
+	const history = () => track(() => runFitJob({ history: true }, FAILED, progress));
 	onMount(() => {
 		const job = data.job;
-		if (job?.state === 'running') void track(() => followFitJob(job.id, FAILED));
+		if (job?.state === 'running') void track(() => followFitJob(job.id, FAILED, progress));
 	});
 </script>
 

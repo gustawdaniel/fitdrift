@@ -7,7 +7,7 @@ let uid: number;
 beforeEach(() => {
 	expect(process.env.FITDRIFT_DB).toBe(':memory:');
 	const d = db();
-	for (const t of ['users', 'weights', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_points']) d.exec(`DELETE FROM ${t}`);
+	for (const t of ['users', 'weights', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_samples', 'fitness_series']) d.exec(`DELETE FROM ${t}`);
 	uid = Number(
 		d.prepare('INSERT INTO users (google_sub, email, name, created_at) VALUES (?, ?, ?, ?)').run('sub-fit', 'fit@example.com', 'Fit User', new Date().toISOString()).lastInsertRowid
 	);

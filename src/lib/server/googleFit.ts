@@ -2,7 +2,9 @@ import type { FitJob } from '../fitJob';
 import { createHash, randomBytes } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
 import { AuthError, googleOAuthConfig, redirectUri, STATE_COOKIE } from './auth';
-import { addDays, db, localDate, upsertFitnessDaily, upsertFitnessHourly, upsertFitnessPoints, upsertFitnessSession, upsertFitWeight, type FitnessDaily, type FitnessSession, type RawFitnessPoint } from './db';
+import { addDays, db, fitnessPointTypes, localDate, upsertFitnessDaily, upsertFitnessHourly, upsertFitnessPoints, upsertFitnessSession, upsertFitWeight, type FitnessDaily, type FitnessSession } from './db';
+import type { FitnessPoint } from './fitnessPoints';
+import { warsawMidnightMs } from './warsaw';
 import { log } from './log';
 
 export const GOOGLE_FIT_SCOPES = [
@@ -23,6 +25,7 @@ const SYNC_INTERVAL_MS = 60 * 60 * 1000;
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const HISTORY_FROM = '2014-10-01'; // start Google Fit
+const RAW_CHUNK_MS = 182 * DAY_MS;
 const CHUNK_DAYS = 89; // Google Fit dataset:aggregate ma limit ~90 dni na jedno zapytanie
 
 export interface GoogleFitStatus {
@@ -130,7 +133,7 @@ export function googleFitStatus(userId: number): GoogleFitStatus {
 	const weights = (d.prepare('SELECT COUNT(*) AS n FROM weights WHERE user_id = ? AND COALESCE(deleted, 0) = 0 AND weight IS NOT NULL').get(userId) as { n: number }).n;
 	const days = (d.prepare('SELECT COUNT(*) AS n FROM fitness_daily WHERE user_id = ?').get(userId) as { n: number }).n;
 	const sessions = (d.prepare('SELECT COUNT(*) AS n FROM fitness_sessions WHERE user_id = ?').get(userId) as { n: number }).n;
-	const points = (d.prepare('SELECT COUNT(*) AS n FROM fitness_points WHERE user_id = ?').get(userId) as { n: number }).n;
+	const points = fitnessPointTypes(userId).reduce((s, t) => s + t.count, 0);
 	if (!row) {
 		return { job: jobs.get(userId) ?? null, connected: false, connected_at: null, last_sync_at: null, last_error: null, scopes: [], needs_upgrade: false, counts: { weights, days, sessions, points } };
 	}
@@ -282,24 +285,6 @@ async function freshAccessToken(row: FitTokenRow): Promise<string> {
 
 const dateWarsaw = (ms: number) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(new Date(ms));
 
-/** Początek dnia YYYY-MM-DD w Europe/Warsaw (ms UTC) — żeby dobowe kubełki zgadzały się z polskim kalendarzem. */
-function warsawMidnightMs(date: string): number {
-	const [y, m, d] = date.split('-').map(Number);
-	const utc = Date.UTC(y, m - 1, d, 0, 0, 0);
-	const parts = new Intl.DateTimeFormat('en-CA', {
-		timeZone: 'Europe/Warsaw',
-		year: 'numeric',
-		month: '2-digit',
-		day: '2-digit',
-		hour: '2-digit',
-		minute: '2-digit',
-		hourCycle: 'h23'
-	}).formatToParts(new Date(utc));
-	const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-	const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'));
-	return utc - (asUtc - utc);
-}
-
 /**
  * Dzieli okres na paczki do dataset:aggregate. Kubełki Google mają stałe 24 h, więc dzień zmiany czasu (23 lub 25 h)
  * dostaje osobną paczkę — inaczej wszystkie następne dni byłyby przesunięte o godzinę.
@@ -398,42 +383,45 @@ async function discoverDataSources(accessToken: string): Promise<{ types: Set<st
 /** Dla danego typu wybiera kanoniczny strumień `merge_*`/`estimated_steps` (jeśli istnieje), albo wszystkie surowe strumienie. */
 function pickRawStreams(dataType: string, streams: string[]): string[] {
 	const merged = streams.filter((id) => id.startsWith(`derived:${dataType}:com.google.android.gms:merge_`) || id === `derived:${dataType}:com.google.android.gms:estimated_steps`);
-	return merged.length ? merged : streams.slice(0, 5);
+	return merged.length ? merged : streams;
 }
 
-async function fetchRawDataset(accessToken: string, streamId: string, dataType: string, startMs: number, endMs: number): Promise<RawFitnessPoint[]> {
-	const startNs = `${BigInt(startMs) * 1_000_000n}`;
-	const endNs = `${BigInt(endMs) * 1_000_000n}`;
-	const out: RawFitnessPoint[] = [];
-	let pageToken = '';
-	for (let page = 0; page < 10; page++) {
-		const q = new URLSearchParams({ limit: '5000', ...(pageToken ? { pageToken } : {}) });
-		const url = `https://www.googleapis.com/fitness/v1/users/me/dataSources/${encodeURIComponent(streamId)}/datasets/${startNs}-${endNs}?${q}`;
-		const res = await fetch(url, {
-			headers: { Authorization: `Bearer ${accessToken}` },
-			signal: AbortSignal.timeout(20_000)
-		});
-		if (!res.ok) break;
-		const body = (await res.json()) as { point?: FitPoint[]; nextPageToken?: string };
-		for (const p of body.point ?? []) {
-			const sNs = p.startTimeNanos ?? p.endTimeNanos;
-			const eNs = p.endTimeNanos ?? p.startTimeNanos;
-			if (!sNs || !eNs || !/^\d+$/.test(sNs) || !/^\d+$/.test(eNs)) continue;
-			const ms = Number(BigInt(eNs) / 1_000_000n);
-			if (!Number.isFinite(ms) || ms <= 0) continue;
-			out.push({
-				data_type: p.dataTypeName || dataType,
-				data_source: streamId,
-				start_ns: sNs,
-				end_ns: eNs,
-				date: dateWarsaw(ms),
-				value_json: JSON.stringify(p.value ?? [])
-			});
+/** Google czasem odmawia na chwilę (429, 5xx, zerwane połączenie); wtedy próbujemy ponownie coraz rzadziej. */
+async function fetchPatiently(url: string, accessToken: string): Promise<Response> {
+	for (let attempt = 0; ; attempt++) {
+		let res: Response | null = null;
+		try {
+			res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(30_000) });
+		} catch (err) {
+			if (attempt >= 5) throw err;
 		}
-		if (!body.nextPageToken) break;
-		pageToken = body.nextPageToken;
+		if (res?.ok) return res;
+		if (res && ((res.status !== 429 && res.status < 500) || attempt >= 5)) throw new Error(`Google Fit API (${res.status})`);
+		await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
 	}
-	return out;
+}
+
+/** Wszystkie surowe pomiary jednego strumienia; zapisuje każdą stronę od razu, żeby nie trzymać całości w pamięci. */
+async function saveRawStream(userId: number, accessToken: string, streamId: string, dataType: string, startMs: number, endMs: number): Promise<number> {
+	const range = `${BigInt(startMs) * 1_000_000n}-${BigInt(endMs) * 1_000_000n}`;
+	let saved = 0;
+	let pageToken = '';
+	do {
+		const q = new URLSearchParams({ limit: '5000', ...(pageToken ? { pageToken } : {}) });
+		const res = await fetchPatiently(`https://www.googleapis.com/fitness/v1/users/me/dataSources/${encodeURIComponent(streamId)}/datasets/${range}?${q}`, accessToken);
+		const body = (await res.json()) as { point?: FitPoint[]; nextPageToken?: string };
+		const page: FitnessPoint[] = [];
+		for (const p of body.point ?? []) {
+			const start_ns = p.startTimeNanos ?? p.endTimeNanos;
+			const end_ns = p.endTimeNanos ?? p.startTimeNanos;
+			if (!start_ns || !end_ns || !/^\d+$/.test(start_ns) || !/^\d+$/.test(end_ns) || end_ns === '0') continue;
+			page.push({ data_type: p.dataTypeName || dataType, data_source: streamId, start_ns, end_ns, value: p.value ?? [] });
+		}
+		saved += upsertFitnessPoints(userId, page);
+		if (body.nextPageToken === pageToken) break;
+		pageToken = body.nextPageToken ?? '';
+	} while (pageToken);
+	return saved;
 }
 
 async function fetchAggregate(accessToken: string, dataTypes: string[], startMs: number, endMs: number, bucketMs = DAY_MS): Promise<FitBucket[] | null> {
@@ -650,19 +638,19 @@ function saveSession(userId: number, s: RawFitSession): FitnessSession | null {
 }
 
 /**
- * Cała historia konta: kroki godzinowe, sumy dzienne, sesje i pomiary wagi.
- * Bez surowych punktów — to byłyby miliony wierszy. Wagi trafiają do fitness_points, nie do dziennika wagi.
+ * Cała historia konta: kroki godzinowe, sumy dzienne, sesje
+ * i wszystkie surowe pomiary. Wagi trafiają do surowych pomiarów, nie do dziennika wagi.
  */
-export async function syncGoogleFitHistory(userId: number): Promise<{ hours: number; days: number; sessions: number; weights: number; failed: number }> {
+export async function syncGoogleFitHistory(userId: number, onProgress: (share: number) => void = () => {}): Promise<NonNullable<FitJob['history']>> {
 	const row = db().prepare('SELECT * FROM google_fit_tokens WHERE user_id = ?').get(userId) as FitTokenRow | undefined;
 	if (!row) throw new Error('Google Fit nie jest połączone.');
 	const accessToken = await freshAccessToken(row);
-	const { types: available } = await discoverDataSources(accessToken);
+	const { types: available, streamsByType } = await discoverDataSources(accessToken);
 	const granted = (row.scopes ?? GOOGLE_FIT_SCOPE).split(/\s+/);
 	const wanted = AGGREGATABLE_BY_SCOPE.filter((m) => m.dataType !== 'com.google.sleep.segment' && available.has(m.dataType) && granted.some((s) => s.endsWith(`/${m.scope}`))).map((m) => m.dataType);
 	const endMs = Date.now();
 	const chunks = dayChunks(HISTORY_FROM, endMs);
-	const total = { hours: 0, days: 0, sessions: 0, weights: 0, failed: 0 };
+	const total = { hours: 0, days: 0, sessions: 0, points: 0, failed: 0 };
 	const work = async () => {
 		for (let c = chunks.pop(); c; c = chunks.pop()) {
 			const hourly = await fetchAggregate(accessToken, ['com.google.step_count.delta'], c[0], c[1], HOUR_MS);
@@ -688,7 +676,36 @@ export async function syncGoogleFitHistory(userId: number): Promise<{ hours: num
 		if (saved.kind === 'sleep') sleep.set(saved.date, Math.min(1440, (sleep.get(saved.date) ?? 0) + saved.duration_min));
 	}
 	for (const [date, sleep_minutes] of sleep) upsertFitnessDaily(userId, date, { sleep_minutes });
-	if (available.has('com.google.weight')) total.weights = upsertFitnessPoints(userId, await fetchRawDataset(accessToken, MERGE_WEIGHT_SOURCE, 'com.google.weight', startMs, endMs));
+	// surowe pomiary półroczami od najnowszych; każdy kawałek osobno, więc błąd jednego nie psuje reszty
+	const parts: { type: string; stream: string; from: number; to: number }[] = [];
+	for (let to = endMs; to > startMs; to -= RAW_CHUNK_MS) {
+		for (const [type, streams] of streamsByType) {
+			if (type === 'com.google.location.sample') continue;
+			for (const stream of pickRawStreams(type, streams)) parts.push({ type, stream, from: Math.max(startMs, to - RAW_CHUNK_MS), to });
+		}
+	}
+	let next = 0;
+	let done = 0;
+	const fetchParts = async () => {
+		while (next < parts.length) {
+			const p = parts[next++];
+			try {
+				// token żyje godzinę, a całość może trwać dłużej
+				const fresh = db().prepare('SELECT * FROM google_fit_tokens WHERE user_id = ?').get(userId) as FitTokenRow | undefined;
+				if (!fresh) throw new Error('Google Fit nie jest połączone.');
+				// nie `+= await`: równoległe wątki nadpisywałyby sobie sumę
+				const saved = await saveRawStream(userId, await freshAccessToken(fresh), p.stream, p.type, p.from, p.to);
+				total.points += saved;
+			} catch (err) {
+				total.failed++;
+				log('warn', 'google_fit_raw_failed', { source: 'google_fit', user_id: userId, data_type: p.type, from: new Date(p.from).toISOString(), error: err instanceof Error ? err.message : String(err) });
+			}
+			onProgress(++done / parts.length);
+		}
+	};
+	await Promise.all(Array.from({ length: 4 }, fetchParts));
+	// wstawianie nie po kolei zostawia w pliku sporo pustego miejsca
+	db().exec('VACUUM');
 	log('info', 'google_fit_history', { source: 'google_fit', user_id: userId, ...total });
 	return total;
 }
@@ -758,8 +775,11 @@ export async function syncGoogleFitWeights(userId: number, days = 90): Promise<S
 			// pomijamy typy GPS o ekstremalnej objętości (ślad trasy co sekundę)
 			if (dt === 'com.google.location.sample') continue;
 			for (const streamId of pickRawStreams(dt, streams)) {
-				const pts = await fetchRawDataset(accessToken, streamId, dt, startMs, endMs);
-				if (pts.length) rawPoints += upsertFitnessPoints(userId, pts);
+				try {
+					rawPoints += await saveRawStream(userId, accessToken, streamId, dt, startMs, endMs);
+				} catch (err) {
+					log('warn', 'google_fit_raw_failed', { source: 'google_fit', user_id: userId, data_type: dt, error: err instanceof Error ? err.message : String(err) });
+				}
 			}
 		}
 
@@ -821,17 +841,23 @@ export async function disconnectGoogleFit(userId: number): Promise<void> {
 
 const jobs = new Map<number, FitJob>();
 
+/** Lekki stan do odpytywania: bez liczenia pomiarów. */
+export const googleFitJob = (userId: number) => ({
+	connected: !!db().prepare('SELECT 1 FROM google_fit_tokens WHERE user_id = ?').get(userId),
+	job: jobs.get(userId) ?? null
+});
+
 /**
  * Pobieranie w tle: rok danych trwa kilka minut, a proxy (Cloudflare) zrywa żądania po ok. 100 s.
  * Jedno naraz na użytkownika; gdy jakieś trwa, zwraca null.
  */
 export function startGoogleFitJob(userId: number, kind: 'sync' | 'history', days = 90): FitJob | null {
 	if (jobs.get(userId)?.state === 'running') return null;
-	const job: FitJob = { id: token(), kind, state: 'running', summary: null, history: null, error: null };
+	const job: FitJob = { id: token(), kind, state: 'running', progress: 0, summary: null, history: null, error: null };
 	jobs.set(userId, job);
 	void (async () => {
 		try {
-			if (kind === 'history') job.history = await syncGoogleFitHistory(userId);
+			if (kind === 'history') job.history = await syncGoogleFitHistory(userId, (share) => (job.progress = share));
 			else job.summary = await syncGoogleFitWeights(userId, days);
 			job.state = 'done';
 		} catch (err) {

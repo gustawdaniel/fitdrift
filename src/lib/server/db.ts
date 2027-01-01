@@ -2,6 +2,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { NUTRIENT_KEYS, scaleNutrients, type Nutrients } from '../nutrients';
 import type { MealItem } from '../meal';
 import type { FoodItem } from '../types';
+import { createPointTables, decodeValue, migratePoints, pointWriter, type FitnessPoint, type Stored } from './fitnessPoints';
+import { warsawMidnightMs } from './warsaw';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -142,18 +144,9 @@ export function db(): DatabaseSync {
 			PRIMARY KEY (user_id, session_id)
 		)`);
 		_db.exec('CREATE INDEX IF NOT EXISTS fitness_sessions_user_date ON fitness_sessions (user_id, date DESC)');
-		// surowe punkty pomiarowe z Google Fit (pełna rozdzielczość z nanosekundowymi znacznikami czasu)
-		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_points (
-			user_id INTEGER NOT NULL,
-			data_type TEXT NOT NULL,
-			data_source TEXT NOT NULL,
-			start_ns TEXT NOT NULL,
-			end_ns TEXT NOT NULL,
-			date TEXT NOT NULL,
-			value_json TEXT NOT NULL,
-			PRIMARY KEY (user_id, data_type, data_source, start_ns, end_ns)
-		)`);
-		// kroki godzina po godzinie (cała historia) — surowe punkty trzymamy tylko z ostatnich miesięcy
+		createPointTables(_db);
+		migratePoints(_db);
+		// kroki godzina po godzinie (cała historia)
 		_db.exec(`CREATE TABLE IF NOT EXISTS fitness_hourly (
 			user_id INTEGER NOT NULL, date TEXT NOT NULL, hour INTEGER NOT NULL, steps INTEGER NOT NULL,
 			PRIMARY KEY (user_id, date, hour)
@@ -172,7 +165,6 @@ export function db(): DatabaseSync {
 			deleted INTEGER NOT NULL DEFAULT 0
 		)`);
 		_db.exec('CREATE INDEX IF NOT EXISTS weigh_ins_user_date ON weigh_ins (user_id, date)');
-		_db.exec('CREATE INDEX IF NOT EXISTS fitness_points_user_type_date ON fitness_points (user_id, data_type, date DESC)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_status ON pending_meals (status, id)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_user ON pending_meals (user_id, id DESC)');
 	}
@@ -417,7 +409,8 @@ export function deleteUserData(userId: number): void {
 	const d = db();
 	d.exec('BEGIN');
 	try {
-		for (const t of ['food_logs', 'weights', 'weigh_ins', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_points', 'fitness_hourly']) {
+		d.prepare('DELETE FROM fitness_samples WHERE series IN (SELECT id FROM fitness_series WHERE user_id = ?)').run(userId);
+		for (const t of ['food_logs', 'weights', 'weigh_ins', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences', 'google_fit_tokens', 'fitness_daily', 'fitness_sessions', 'fitness_hourly', 'fitness_series']) {
 			d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 		}
 		d.prepare('DELETE FROM users WHERE id = ?').run(userId);
@@ -835,33 +828,39 @@ export function fitnessRange(userId: number, from: string, to: string): { daily:
 	return { daily, sessions };
 }
 
-export interface RawFitnessPoint {
-	data_type: string;
-	data_source: string;
-	start_ns: string;
-	end_ns: string;
-	date: string;
-	value_json: string;
-}
-
-/** Zapisuje partię surowych punktów z Google Fit w jednej transakcji (duplikaty po kluczu głównym są pomijane/aktualizowane). */
-export function upsertFitnessPoints(userId: number, points: RawFitnessPoint[]): number {
+/** Zapisuje partię surowych pomiarów w jednej transakcji; ten sam pomiar nadpisuje poprzedni. */
+export function upsertFitnessPoints(userId: number, points: FitnessPoint[]): number {
 	if (!points.length) return 0;
 	const d = db();
-	const stmt = d.prepare(
-		`INSERT INTO fitness_points (user_id, data_type, data_source, start_ns, end_ns, date, value_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?)
-     ON CONFLICT(user_id, data_type, data_source, start_ns, end_ns) DO UPDATE SET value_json = excluded.value_json`
-	);
 	d.exec('BEGIN IMMEDIATE');
 	try {
-		for (const p of points) stmt.run(userId, p.data_type, p.data_source, p.start_ns, p.end_ns, p.date, p.value_json);
+		const write = pointWriter(d, userId);
+		for (const p of points) write(p);
 		d.exec('COMMIT');
 		return points.length;
 	} catch (err) {
 		d.exec('ROLLBACK');
 		throw err;
 	}
+}
+
+const seriesOf = (userId: number, dataType?: string) =>
+	db()
+		.prepare(`SELECT id, data_type, data_source FROM fitness_series WHERE user_id = ?${dataType ? ' AND data_type = ?' : ''} ORDER BY id`)
+		.all(...(dataType ? [userId, dataType] : [userId])) as { id: number; data_type: string; data_source: string }[];
+/** Granice dni (Europe/Warsaw) w nanosekundach: od początku `from` do końca `to`. */
+const nsRange = (from?: string, to?: string) => [from ? BigInt(warsawMidnightMs(from)) * 1_000_000n : 0n, to ? BigInt(warsawMidnightMs(addDays(to, 1))) * 1_000_000n : 2n ** 62n] as const;
+
+/** Pomiary jednego typu z pojedynczą wartością, rosnąco po czasie rozpoczęcia. */
+export function fitnessSamples(userId: number, dataType: string, from?: string, to?: string): { startMs: number; endMs: number; value: number | null }[] {
+	const [a, b] = nsRange(from, to);
+	const stmt = db().prepare(
+		`SELECT (end_ns - dur_ns) / 1000000 AS startMs, end_ns / 1000000 AS endMs, CASE WHEN typeof(v) = 'text' THEN NULL ELSE v END AS value
+     FROM fitness_samples WHERE series = ? AND end_ns >= ? AND end_ns < ?`
+	);
+	return seriesOf(userId, dataType)
+		.flatMap((s) => stmt.all(s.id, a, b) as { startMs: number; endMs: number; value: number | null }[])
+		.sort((x, y) => x.startMs - y.startMs);
 }
 
 export function fitnessPointsRange(
@@ -872,34 +871,31 @@ export function fitnessPointsRange(
 	limit = 500
 ): { data_type: string; data_source: string; date: string; start_at: string; end_at: string; value: unknown }[] {
 	const capped = Math.min(2000, Math.max(1, Math.round(limit)));
-	const rows = (
-		dataType
-			? db()
-					.prepare(
-						`SELECT data_type, data_source, date, start_ns, end_ns, value_json FROM fitness_points
-             WHERE user_id = ? AND data_type = ? AND date BETWEEN ? AND ? ORDER BY end_ns DESC LIMIT ?`
-					)
-					.all(userId, dataType, from, to, capped)
-			: db()
-					.prepare(
-						`SELECT data_type, data_source, date, start_ns, end_ns, value_json FROM fitness_points
-             WHERE user_id = ? AND date BETWEEN ? AND ? ORDER BY end_ns DESC LIMIT ?`
-					)
-					.all(userId, from, to, capped)
-	) as unknown as RawFitnessPoint[];
-	return rows.map((r) => ({
-		data_type: r.data_type,
-		data_source: r.data_source,
-		date: r.date,
-		start_at: new Date(Number(BigInt(r.start_ns) / 1_000_000n)).toISOString(),
-		end_at: new Date(Number(BigInt(r.end_ns) / 1_000_000n)).toISOString(),
-		value: JSON.parse(r.value_json)
-	}));
+	const [a, b] = nsRange(from, to);
+	const stmt = db().prepare(
+		`SELECT (end_ns - dur_ns) / 1000000 AS startMs, end_ns / 1000000 AS endMs, v, typeof(v) AS kind
+     FROM fitness_samples WHERE series = ? AND end_ns >= ? AND end_ns < ? ORDER BY end_ns DESC LIMIT ?`
+	);
+	return seriesOf(userId, dataType)
+		.flatMap((s) => (stmt.all(s.id, a, b, capped) as { startMs: number; endMs: number; v: Stored; kind: string }[]).map((r) => ({ ...r, s })))
+		.sort((x, y) => y.endMs - x.endMs)
+		.slice(0, capped)
+		.map((r) => ({
+			data_type: r.s.data_type,
+			data_source: r.s.data_source,
+			date: localDate(new Date(r.endMs)),
+			start_at: new Date(r.startMs).toISOString(),
+			end_at: new Date(r.endMs).toISOString(),
+			value: decodeValue(r.v, r.kind)
+		}));
 }
 
 export function fitnessPointTypes(userId: number): { data_type: string; count: number }[] {
 	return db()
-		.prepare('SELECT data_type, COUNT(*) AS count FROM fitness_points WHERE user_id = ? GROUP BY data_type ORDER BY count DESC')
+		.prepare(
+			`SELECT s.data_type, SUM((SELECT COUNT(*) FROM fitness_samples p WHERE p.series = s.id)) AS count
+       FROM fitness_series s WHERE s.user_id = ? GROUP BY s.data_type ORDER BY count DESC`
+		)
 		.all(userId) as unknown as { data_type: string; count: number }[];
 }
 

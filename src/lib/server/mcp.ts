@@ -511,7 +511,7 @@ const TOOLS: Tool[] = [
 			type: 'object',
 			properties: {
 				days: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
-				raw: { type: 'boolean', description: 'Jeśli true, dołącza surowe punkty z fitness_points (np. dokładne znaczniki czasu tętna, wagi, snu)' },
+				raw: { type: 'boolean', description: 'Jeśli true, dołącza surowe pomiary (np. dokładne znaczniki czasu tętna, wagi, snu)' },
 				data_type: { type: 'string', description: 'Opcjonalny filtr typu Google Fit dla raw, np. com.google.heart_rate.bpm' },
 				limit: { type: 'integer', minimum: 1, maximum: 2000, default: 500 }
 			}

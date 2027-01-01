@@ -1,4 +1,4 @@
-import { addDays, db } from './db';
+import { addDays, db, fitnessSamples } from './db';
 
 /** Dane strony „Ruch i sen”: rozkłady dobowe, taśma doby, sen, bilans energii i historia od początku konta Google Fit. */
 export type TapeKind = 'walk' | 'sport' | 'vehicle' | 'sleep';
@@ -69,11 +69,6 @@ export function quantile(sorted: number[], q: number): number {
 }
 
 const weekday = (date: string) => (new Date(`${date}T12:00:00Z`).getUTCDay() + 6) % 7;
-const nsToMs = (ns: string) => Number(BigInt(ns) / 1_000_000n);
-const first = (json: string) => {
-	const v = (JSON.parse(json) as { intVal?: number; fpVal?: number }[])[0];
-	return v?.fpVal ?? v?.intVal ?? null;
-};
 const SPORT = new Set([1, 8]);
 const TAPE_DAYS = 90;
 
@@ -124,14 +119,10 @@ export function activityStory(userId: number, today: string, days: number) {
 	};
 	const walks: [number, number][] = [];
 	const hoursOf = { walk: 0, sport: 0, vehicle: 0 };
-	for (const r of all<{ start_ns: string; end_ns: string; value_json: string }>(
-		"SELECT start_ns, end_ns, value_json FROM fitness_points WHERE user_id = ? AND data_type = 'com.google.activity.segment' AND date BETWEEN ? AND ? ORDER BY start_ns",
-		tapeFrom,
-		today
-	)) {
-		const type = first(r.value_json);
+	for (const r of fitnessSamples(userId, 'com.google.activity.segment', tapeFrom, today)) {
+		const type = r.value;
 		if (type == null) continue;
-		const [a, b] = [nsToMs(r.start_ns), nsToMs(r.end_ns)];
+		const [a, b] = [r.startMs, r.endMs];
 		const kind = type === 7 ? 'walk' : type === 0 ? 'vehicle' : SPORT.has(type) ? 'sport' : null;
 		if (!kind || b <= a) continue;
 		if (kind === 'walk') walks.push([a, b]);
@@ -154,15 +145,11 @@ export function activityStory(userId: number, today: string, days: number) {
 	// --- tempo chodzenia: prędkość tylko z odcinków rozpoznanych jako chód
 	const pace = Array<number>(18).fill(0);
 	let w = 0;
-	for (const r of all<{ start_ns: string; value_json: string }>(
-		"SELECT start_ns, value_json FROM fitness_points WHERE user_id = ? AND data_type = 'com.google.speed' AND date BETWEEN ? AND ? ORDER BY start_ns",
-		tapeFrom,
-		today
-	)) {
-		const ms = nsToMs(r.start_ns);
+	for (const r of fitnessSamples(userId, 'com.google.speed', tapeFrom, today)) {
+		const ms = r.startMs;
 		while (w < walks.length && walks[w][1] < ms) w++;
 		if (w >= walks.length || ms < walks[w][0]) continue;
-		const bin = Math.floor(((first(r.value_json) ?? 0) * 3.6) / 0.5);
+		const bin = Math.floor(((r.value ?? 0) * 3.6) / 0.5);
 		if (bin >= 1 && bin < pace.length) pace[bin]++;
 	}
 
@@ -186,7 +173,7 @@ export function activityStory(userId: number, today: string, days: number) {
 	const sleep = { recent: inRange.length >= 5, total: nights.length, nights: (inRange.length >= 5 ? inRange : nights.slice(-90)).slice(-365) };
 
 	// --- bilans energii: tylko pełne dni z wpisanym jedzeniem
-	const bmr = all<{ date: string; value_json: string }>("SELECT date, value_json FROM fitness_points WHERE user_id = ? AND data_type = 'com.google.calories.bmr' ORDER BY date").map((r) => ({ date: r.date, kcal: first(r.value_json) ?? 0 }));
+	const bmr = fitnessSamples(userId, 'com.google.calories.bmr').map((r) => ({ date: local(r.endMs).date, kcal: r.value ?? 0 }));
 	const energy: EnergyPoint[] = bmr.length
 		? all<{ date: string; eaten: number; burned: number }>(
 				`SELECT f.date, f.calories_expended AS burned, (SELECT SUM(calories) FROM food_logs l WHERE l.user_id = f.user_id AND l.date = f.date AND l.deleted = 0) AS eaten
@@ -203,10 +190,10 @@ export function activityStory(userId: number, today: string, days: number) {
 		: [];
 
 	// --- wszystkie ważenia z godziną
-	const weighIns: WeighIn[] = all<{ end_ns: string; value_json: string }>("SELECT end_ns, value_json FROM fitness_points WHERE user_id = ? AND data_type = 'com.google.weight' ORDER BY end_ns")
+	const weighIns: WeighIn[] = fitnessSamples(userId, 'com.google.weight')
 		.map((r) => {
-			const at = local(nsToMs(r.end_ns));
-			return { date: at.date, at: at.min, kg: Math.round((first(r.value_json) ?? 0) * 10) / 10 };
+			const at = local(r.endMs);
+			return { date: at.date, at: at.min, kg: Math.round((r.value ?? 0) * 10) / 10 };
 		})
 		.filter((r) => r.kg > 20 && r.date >= from);
 
