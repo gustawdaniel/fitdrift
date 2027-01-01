@@ -5,11 +5,11 @@
 	import { useUi } from './msgs';
 
 	/**
-	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to 3000 kcal (więcej, gdy cel jest wyższy), a kreska „cel” pokazuje dzienny cel.
+	 * Koło zaczyna się na dole i idzie zgodnie z zegarem. Całe to 3000 kcal (więcej, gdy cel jest wyższy), a zielona wskazówka „cel” pokazuje dzienny cel.
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** zamiast „zostało”, np. przy średniej; pusty = bez tego wiersza */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** dopisek pod liczbami, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
@@ -21,7 +21,6 @@
 		const sum = e[0] + e[1] + e[2];
 		return sum > 0 ? [(e[0] / sum) * filled, (e[1] / sum) * filled, (e[2] / sum) * filled, 0] : [0, 0, 0, filled];
 	});
-	const left = $derived(Math.round(target - kcal));
 	const spoken = $derived(`${caption || ui().t.dial}: ${ui().num(kcal)}${error >= 1 ? ` ±${ui().num(error)}` : ''} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
 
 	// rysunek w skali 100: przeglądarki zaokrąglają bardzo małe pismo
@@ -82,7 +81,10 @@
 			{#each labels as t (t.k)}<text x={at(t.part, 1.222)[0]} y={at(t.part, 1.222)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
 			{#if error >= 1 && kcal > 0}<path d="M{at(Math.max(0, (kcal - error) / scale), 1.022).join(' ')}A{1.022 * Z} {1.022 * Z} 0 {(Math.min(scale, kcal + error) - Math.max(0, kcal - error)) / scale > 0.5 ? 1 : 0} 1 {at(Math.min(0.9999, (kcal + error) / scale), 1.022).join(' ')}" class="span" />{/if}
 			{#if target > 0}
-				<line x1={at(target / scale, 1.02)[0]} y1={at(target / scale, 1.02)[1]} x2={at(target / scale, 1.14)[0]} y2={at(target / scale, 1.14)[1]} class="goal" />
+				{@const [x1, y1] = at(target / scale, HUB + 0.01)}
+				{@const [x2, y2] = at(target / scale, 1.09)}
+				<!-- neon z trzech kresek zamiast filtra, żeby nic nie rozmywało się przy każdej klatce -->
+				{#each ['haze', 'halo', 'goal'] as c (c)}<line {x1} {y1} {x2} {y2} class={c} />{/each}
 				{#if !small}<text x={at(target / scale, 1.222)[0]} y={at(target / scale, 1.222)[1]} class="goal">{ui().t.goal}</text>{/if}
 			{/if}
 		</svg>
@@ -91,7 +93,7 @@
 			<strong>{ui().num(kcal)}</strong>
 			{#if error >= 1}<span class="error">±{ui().num(error)}</span>{/if}
 			<span>/ {ui().num(target)} kcal</span>
-			{#if caption !== ''}<span class="left">{caption ?? `${ui().num(Math.abs(left))} ${left >= 0 ? ui().t.left : ui().t.over}`}</span>{/if}
+			{#if caption}<span class="caption">{caption}</span>{/if}
 		</div>
 	</div>
 </div>
@@ -114,8 +116,11 @@
 	text.on { fill: var(--text-1); }
 	/* cały zakres niepewności */
 	.span { fill: none; stroke: #ff5a68; stroke-width: 2.4; }
-	line.goal { stroke: var(--text-1); stroke-width: 3.5; }
-	text.goal { fill: var(--text-1); font-size: 9.4px; }
+	line:is(.haze, .halo, .goal) { stroke: #2bff88; stroke-linecap: round; }
+	line.haze { stroke-width: 13; stroke-opacity: 0.13; }
+	line.halo { stroke-width: 7; stroke-opacity: 0.28; }
+	line.goal { stroke: #7dffb5; stroke-width: 2.6; }
+	text.goal { fill: #5dffa3; font-weight: 500; font-size: 9.4px; }
 	.full { width: 1.5em; margin-bottom: 0.25em; color: var(--text-3); line-height: 0; }
 	.full.on { color: var(--kcal); }
 	.read { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; font-size: max(11px, 3.5cqw); color: var(--text-2); }
@@ -124,6 +129,6 @@
 	.small .read strong { font-size: 2.75em; }
 	/* pogrubione są tylko zjedzone kalorie */
 	.read strong { font-family: 'Oxanium Digits', Oxanium, sans-serif; font-size: 3.05em; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--text-1); }
-	.left { color: var(--text-1); }
+	.caption { color: var(--text-1); }
 	.error { color: #ff5a68; font-size: 1.25em; font-weight: 500; line-height: 1.1; }
 </style>

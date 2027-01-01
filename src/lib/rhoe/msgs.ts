@@ -4,7 +4,7 @@ import type { NutrientKey } from '../nutrients';
 
 const pl = {
 	today: 'Dziś', yesterday: 'Wczoraj', diary: 'Dziennik', recipes: 'Przepisy', insights: 'Wykresy', settings: 'Ustawienia',
-	prevDay: 'Poprzedni dzień', nextDay: 'Następny dzień', left: 'zostało', over: 'ponad cel', of: 'z', protein: 'Białko', carbs: 'Węgle', fat: 'Tłuszcz',
+	prevDay: 'Poprzedni dzień', nextDay: 'Następny dzień', of: 'z', protein: 'Białko', carbs: 'Węgle', fat: 'Tłuszcz',
 	logFood: 'Dodaj jedzenie', describe: 'Co było do jedzenia?', more: 'Ostatnie i produkty', camera: 'Zrób zdjęcie', gallery: 'Galeria', voice: 'Głos', barcode: 'Kod kreskowy', photo: 'Aparat',
 	nothingYet: 'Nic jeszcze nie zapisano', whatAte: 'Co zjadłeś lub zjadłaś? Np. dwa jajka i kromka chleba', send: 'Zapisz opis', search: 'Produkty', recent: 'Ostatnie', frequent: 'Często',
 	again: 'Dodaj ponownie', when: 'Kiedy', now: 'teraz', close: 'Zamknij', cancel: 'Anuluj', back: 'Wróć', add: 'Dodaj', save: 'Zapisz', retry: 'Ponów', discard: 'Odrzuć', delete: 'Usuń', undo: 'Cofnij',
@@ -23,7 +23,7 @@ const pl = {
 };
 const en: typeof pl = {
 	today: 'Today', yesterday: 'Yesterday', diary: 'Diary', recipes: 'Recipes', insights: 'Insights', settings: 'Settings',
-	prevDay: 'Previous day', nextDay: 'Next day', left: 'left', over: 'over', of: 'of', protein: 'Protein', carbs: 'Carbs', fat: 'Fat',
+	prevDay: 'Previous day', nextDay: 'Next day', of: 'of', protein: 'Protein', carbs: 'Carbs', fat: 'Fat',
 	logFood: 'Log food', describe: 'What did you eat?', more: 'Recent and products', camera: 'Take a photo', gallery: 'Gallery', voice: 'Voice', barcode: 'Barcode', photo: 'Camera',
 	nothingYet: 'Nothing logged yet', whatAte: 'What did you eat? E.g. two eggs and a slice of bread', send: 'Log this', search: 'Products', recent: 'Recent', frequent: 'Often',
 	again: 'Log again', when: 'When', now: 'now', close: 'Close', cancel: 'Cancel', back: 'Back', add: 'Add', save: 'Save', retry: 'Try again', discard: 'Discard', delete: 'Delete', undo: 'Undo',
