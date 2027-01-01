@@ -56,7 +56,7 @@
 	border-image: var(--edge) 112 / 112px / 20px;
 }
 /* komputer: szersza kolumna, ale z marginesem po bokach */
-@media (min-width: 900px) { :root[data-theme='rhoe'] body { max-width: min(980px, 88vw); } }
+@media (min-width: 900px) { :root[data-theme='rhoe'] body { max-width: min(880px, 88vw); } }
 :root[data-theme='rhoe'] :is(.card, .rh-pane)::before {
 	content: ''; position: absolute; inset: -1px; z-index: -1; pointer-events: none;
 	clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
