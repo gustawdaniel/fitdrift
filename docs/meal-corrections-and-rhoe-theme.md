@@ -16,10 +16,16 @@ Decisions a maintainer needs to know.
   the app is open; browsers such as Firefox have no Background Sync.
 - **Voice** is recorded in the browser and sent as 16 kHz WAV, because Web Speech isn't available in Firefox.
 - **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
-  Only Today and Diary have separate components, and the default theme is unchanged. The fuel
+  Today and Diary have separate components, and the default theme is unchanged. Panels are one
+  static `border-image` plus gradients: no `backdrop-filter`, nothing animated. The fuel
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
+- **Charts in the Rhoe theme.** The four daily charts become one stacked kcal chart with a clickable legend;
+  with one macro left it shows grams and that macro's target. It also adds a calendar, a 24-hour meal clock,
+  a food-to-macro flow, a macro triangle and vitamins/minerals against the daily norm. They are plain SVG in
+  `src/lib/components/charts`, fed by `src/lib/chartData.ts`, and queried only when this theme is on. Days
+  without entries are left out of averages, and nutrients missing from entries are shown as incomplete, not zero.
 - **New tables/columns** (created at start): `meal_revisions`, `idempotency_keys`, `food_preferences`,
   `pending_meals.eaten_time/client_key/next_at`, `food_logs.logged_at`. All are removed with the account.
 - Fonts: Oxanium and Smooch Sans, SIL OFL 1.1, licences next to the files.

@@ -25,27 +25,14 @@
 	--carbs: #f6b24e;
 	--fat: #ab8cff;
 
-	/* szkło: przydymione, z cienkim światłem na górnej krawędzi */
-	--lit-1: #ff1428;
-	--lit-2: #ff5263;
-	--pane: repeating-linear-gradient(#01010b26 0 1px, transparent 1px 3px), linear-gradient(115deg, #12231fa6, #070f0ec4 58%, #141d1ba6);
-	--pane-edge: #f1ebe82b;
-	--pane-blur: blur(18px) saturate(1.1);
-	--face: #f1ebe814;
-	--face-on: #f1ebe82b;
+	--pane-edge: #ffffff24;
+	--crt: repeating-linear-gradient(90deg, #ff30401c 0 1px, #30ff9012 1px 2px, #4070ff1c 2px 3px, transparent 3px 4px);
+	--face: #ffffff12;
+	--face-on: #ffffff26;
 	--sentence: 'Smooch Sans', system-ui, sans-serif;
 	--tabbar-h: 3.5rem;
 }
-/* --glow: siła światła na szkle. Karty wykresów i ustawień stoją jedna pod drugą, więc świecą słabiej. */
-:root[data-theme='rhoe'] { --glow: 1; }
-:root[data-theme='rhoe'] .card { --glow: 0.55; --mark-glow: drop-shadow(0 0 5px #ffffff40); }
-:root[data-theme='rhoe'], :root[data-theme='rhoe'] .card {
-	--lit: linear-gradient(90deg, transparent 2%, var(--lit-1) 22%, var(--lit-2) 62%, transparent 96%) top/100% 1px no-repeat,
-		radial-gradient(46% 46px at 40% 0, color-mix(in srgb, var(--lit-2) calc(30% * var(--glow)), transparent), transparent) no-repeat,
-		/* światło lasera rozlewa się po szkle i gaśnie ukośnie, średnio przy 38% wysokości */
-		linear-gradient(160deg, color-mix(in srgb, var(--lit-1) calc(34% * var(--glow)), transparent), color-mix(in srgb, var(--lit-1) calc(23% * var(--glow)), transparent) 9%, color-mix(in srgb, var(--lit-1) calc(12% * var(--glow)), transparent) 20%, color-mix(in srgb, var(--lit-1) calc(4% * var(--glow)), transparent) 31%, transparent 43%) no-repeat;
-	--pane-shadow: 0 16px 44px #00000052, 0 -6px 26px -12px color-mix(in srgb, var(--lit-1) calc(100% * var(--glow)), transparent);
-}
+:root[data-theme='rhoe'] .card { --mark-glow: drop-shadow(0 0 5px #ffffff40); }
 :root[data-theme='rhoe'] body { font-family: Oxanium, system-ui, sans-serif; font-weight: 300; letter-spacing: 0.01em; background: var(--bg); }
 /* głębia i ziarno za każdą stroną; nie animowane, więc nic nie kosztuje po narysowaniu */
 :root[data-theme='rhoe'] body::before {
@@ -61,10 +48,26 @@
 	content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
 	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .9 0 0 0 0 .85 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.35'/%3E%3C/svg%3E");
 }
-:root[data-theme='rhoe'] .card, .rh-pane {
-	background: var(--lit), var(--pane); border: 1px solid var(--pane-edge); border-radius: 18px;
-	backdrop-filter: var(--pane-blur); -webkit-backdrop-filter: var(--pane-blur); box-shadow: var(--pane-shadow);
+/* Panel „Kokpit”: ścięta blacha, pasy prędkości i pionowe linie kineskopu w trzech kolorach.
+   Krawędź z poświatą to jeden rysunek w border-image, a nic tu się nie rusza i nie rozmywa tła, więc przewijanie jest tanie. */
+:root[data-theme='rhoe'] :is(.card, .rh-pane) {
+	position: relative; isolation: isolate; background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+	border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='7'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 78V42L42 20H78' stroke='%23ff1428' stroke-width='10' filter='url(%23g)'/%3E%3Cpath d='M220 166V198L198 220H166' stroke='%23ff1428' stroke-width='7' opacity='.6' filter='url(%23g)'/%3E%3Cpath d='M42 20H220V198L198 220H20V42Z' stroke='%23ffffff' stroke-opacity='.2'/%3E%3Cpath d='M20 72V42L42 20H72' stroke='%23ff2a3c' stroke-width='3'/%3E%3Cpath d='M220 176V198L198 220H176' stroke='%23ff2a3c' stroke-width='2'/%3E%3C/g%3E%3C/svg%3E") 112 / 112px / 20px;
 }
+:root[data-theme='rhoe'] :is(.card, .rh-pane)::before {
+	content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+	clip-path: polygon(22px 0, 100% 0, 100% calc(100% - 22px), calc(100% - 22px) 100%, 0 100%, 0 22px);
+	background:
+		repeating-linear-gradient(115deg, #ff1a2e 0 5px, transparent 5px 12px) right 0 top 0/86px 9px no-repeat,
+		var(--crt),
+		linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%),
+		linear-gradient(115deg, transparent 58%, #ffffff0a 58% 64%, transparent 64% 67%, #ffffff08 67% 69%, transparent 69%),
+		#0a0a0cf2;
+}
+:root[data-theme='rhoe'] :is(.rh-btn, .rh-field, .card button, .stats div) { border-radius: 0; }
+/* niski pasek (dzień, komunikat) jest za mały na rysunek z poświatą, dostaje samą dolną krawędź, bez pasów */
+:root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 10px 26px -14px #ff1428; }
+:root[data-theme='rhoe'] .rh-pane.strip::before { clip-path: none; border-bottom: 2px solid #ff1a2e; background: var(--crt), linear-gradient(115deg, #ff14283d, #ff142814 22%, transparent 42%), #0a0a0cf2; }
 :root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
 :root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
 :root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b01226; border-color: transparent; color: #fff6f4; }

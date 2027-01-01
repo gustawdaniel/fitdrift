@@ -64,7 +64,7 @@
 
 <main>
 	<h1 class="rh-sr">FitDrift, {ui().day(data.day, data.today)}</h1>
-	<header class="rh-pane days">
+	<header class="rh-pane strip days">
 		<button class="rh-btn bare square" onclick={() => move(-1)} aria-label={ui().t.prevDay}><ChevronLeft size={20} /></button>
 		<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
 		<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
@@ -106,23 +106,26 @@
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
 	.dial { flex: 1 1 0; min-height: 270px; margin: 1.4rem 0; }
 	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }
-	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-radius: 0 0 16px 16px; border-top: 0; }
+	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-width: 0; }
 	.days .rh-btn { min-height: 48px; }
 	.days .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
 	.days .rh-btn:disabled:not(.square) { opacity: 1; }
 	.macros { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.6rem; padding: 0; }
 	.macros li { display: flex; flex-direction: column; gap: 0.3rem; }
-	.what { color: var(--c); font-size: 0.78rem; letter-spacing: 0.03em; }
-	.val { font-size: 0.9rem; white-space: nowrap; }
+	.what { color: var(--c); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }
+	.val { font-size: 0.9rem; font-weight: 500; white-space: nowrap; }
 	/* segmenty jak na cyfrowym wskaźniku paliwa */
-	.bar { height: 7px; margin-top: 0.4rem; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
-	.bar i { display: block; height: 100%; background: var(--c); transition: width 0.6s; }
+	.bar { height: 11px; transform: skewX(-24deg); margin-top: 0.4rem; background: var(--track); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
+	.bar i { display: block; height: 100%; background: var(--c); box-shadow: 0 0 12px var(--c); transition: width 0.6s; }
 	form { margin: 0; }
-	textarea { resize: none; border-color: color-mix(in srgb, var(--text-1) 45%, transparent); }
+	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 0 0 0 1px #ffffff38, inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
 	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą */
 	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
-	.ways > :global(.rh-btn) { width: 100%; height: 100%; }
+	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+	.ways > :global(.rh-btn.square) { background: #d10f24; }
+	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
+	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
 	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }

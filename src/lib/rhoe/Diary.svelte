@@ -57,9 +57,9 @@
 
 <main class="rh-page">
 	<header class="rh-head"><h1>{ui().t.diary}</h1></header>
-	{#if queue.open.length || queue.outgoing.length}<section class="rh-pane block"><PendingList /></section>{/if}
+	{#if queue.open.length || queue.outgoing.length}<section class="rh-pane strip block"><PendingList /></section>{/if}
 	{#if data.review.length}
-		<details class="rh-pane block">
+		<details class="rh-pane strip block">
 			<summary>{data.review.length} {ui().t.toReview}</summary>
 			<ul class="rh-list">{#each data.review as e (e.id)}<li><EntryRow entry={e} onOpen={(x) => (openId = x.id)} /></li>{/each}</ul>
 		</details>
