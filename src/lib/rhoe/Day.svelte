@@ -101,7 +101,7 @@
 		{#if !running}<a class="rh-btn bare square" href="/diary/{shiftDate(data.date, 1)}" aria-label={ui().t.nextDay}><ChevronRight size={20} /></a>{:else}<button class="rh-btn bare square" disabled aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>{/if}
 	</header>
 	{#if es.length}
-		<div class="dial"><EnergyDial kcal={day.kcal} protein={day.protein} carbs={day.carbs} fat={day.fat} target={data.settings.budget_kcal} {error} absorbed={queue.absorbed} small caption="±{ui().num(error)} kcal" /></div>
+		<div class="dial"><EnergyDial kcal={day.kcal} protein={day.protein} carbs={day.carbs} fat={day.fat} target={data.settings.budget_kcal} {error} absorbed={queue.absorbed} small caption="" /></div>
 	{/if}
 	<div class="rh-pane panel" class:alone={!es.length}>
 		{#if es.length}

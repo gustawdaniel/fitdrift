@@ -9,7 +9,7 @@
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: o tyle drga wskazówka; 0 = stoi */ error?: number; /** zamiast „zostało”, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne */ small?: boolean } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: o tyle drga wskazówka; 0 = stoi */ error?: number; /** zamiast „zostało”, np. przy średniej; pusty = bez tego wiersza */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
@@ -22,7 +22,7 @@
 		return sum > 0 ? [(e[0] / sum) * filled, (e[1] / sum) * filled, (e[2] / sum) * filled, 0] : [0, 0, 0, filled];
 	});
 	const left = $derived(Math.round(target - kcal));
-	const spoken = $derived(`${caption ?? ui().t.dial}: ${ui().num(kcal)} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
+	const spoken = $derived(`${caption || ui().t.dial}: ${ui().num(kcal)}${error >= 1 ? ` ±${ui().num(error)}` : ''} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
 
 	// rysunek w skali 100: przeglądarki zaokrąglają bardzo małe pismo
 	const Z = 100;
@@ -88,8 +88,9 @@
 		<div class="read rh-num" aria-hidden="true">
 			{#if !small}<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>{/if}
 			<strong>{ui().num(kcal)}</strong>
+			{#if error >= 1}<span class="error">±{ui().num(error)}</span>{/if}
 			<span>/ {ui().num(target)} kcal</span>
-			<span class="left">{caption ?? `${ui().num(Math.abs(left))} ${left >= 0 ? ui().t.left : ui().t.over}`}</span>
+			{#if caption !== ''}<span class="left">{caption ?? `${ui().num(Math.abs(left))} ${left >= 0 ? ui().t.left : ui().t.over}`}</span>{/if}
 		</div>
 	</div>
 </div>
@@ -118,4 +119,5 @@
 	/* pogrubione są tylko zjedzone kalorie */
 	.read strong { font-family: 'Oxanium Digits', Oxanium, sans-serif; font-size: 3.05em; font-weight: 700; line-height: 1; letter-spacing: -0.01em; color: var(--text-1); }
 	.left { color: var(--text-1); }
+	.error { color: #ff5a68; font-size: 1.25em; font-weight: 500; line-height: 1.1; }
 </style>
