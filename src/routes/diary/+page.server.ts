@@ -23,9 +23,9 @@ export function load({ url, locals }) {
 	const days = Array.from({ length: 7 }, (_, i) => shiftDate(sunday, -i))
 		.filter((date) => date <= today)
 		.map((date) => ({ date, weight: weights.get(date) ?? null, entries: rows.filter((r) => r.date === date) }));
-	const older = db().prepare('SELECT 1 FROM food_logs WHERE user_id = ? AND deleted = 0 AND date < ? LIMIT 1').get(uid, monday);
+	const logged = (db().prepare('SELECT DISTINCT date FROM food_logs WHERE user_id = ? AND deleted = 0 ORDER BY date').all(uid) as { date: string }[]).map((r) => r.date);
 	const review = db()
 		.prepare(`SELECT ${COLS} FROM food_logs WHERE user_id = ? AND deleted = 0 AND json_valid(meta) AND json_extract(meta, '$.review') = 1 ORDER BY date DESC, id DESC LIMIT 30`)
 		.all(uid) as unknown as FoodLog[];
-	return { today, monday, days, prev: older ? shiftDate(monday, -7) : null, next: sunday < today ? shiftDate(monday, 7) : null, settings, review };
+	return { today, monday, days, prev: logged.length && logged[0] < monday ? shiftDate(monday, -7) : null, next: sunday < today ? shiftDate(monday, 7) : null, settings, review, logged };
 }

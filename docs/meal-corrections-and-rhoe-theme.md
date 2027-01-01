@@ -43,7 +43,7 @@ Decisions a maintainer needs to know.
   stacks energy meal by meal over the middle half of the person's previous 28 days, counting only days where every meal
   has a time and at least five of them (`src/lib/dayCourse.ts`). A difference smaller than the estimates' error is
   reported as similar. Meals without a time are left out of the chart and counted below it.
-- **Diary by week (Rhoe theme).** `/diary` shows one week from Monday, with arrows; `?w=` takes any date in it.
+- **Diary by week (Rhoe theme).** `/diary` shows one week from Monday, with arrows and a calendar that picks a week; `?w=` takes any date in it.
   The dial shows the average day and the tiles count days on target (`src/lib/week.ts`). Only finished days
   with entries count. The same tiles are left out of Charts in this theme.
 - **Charts in the Rhoe theme.** The four daily charts become one stacked kcal chart with a clickable legend;

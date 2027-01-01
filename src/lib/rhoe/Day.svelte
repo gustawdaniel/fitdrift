@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -103,7 +104,8 @@
 	{#if es.length}
 		<div class="dial"><EnergyDial kcal={day.kcal} protein={day.protein} carbs={day.carbs} fat={day.fat} target={data.settings.budget_kcal} {error} absorbed={queue.absorbed} small caption="" /></div>
 	{/if}
-	<div class="rh-pane panel" class:alone={!es.length}>
+	<a class="rh-pane strip back" class:alone={!es.length} href="/diary?w={mondayOf(data.date)}"><ArrowLeft size={18} />{ui().t.backToDiary}</a>
+	<div class="rh-pane panel">
 		{#if es.length}
 			<Tiles {tiles} label={ui().day(data.date, data.today)} />
 			{#if es.some((e) => minutes(e.eaten_time) != null && (e.calories ?? 0) > 0)}{#key data.date}<DayChart entries={es} usual={data.usual} target={data.settings.budget_kcal} now={running} />{/key}{/if}
@@ -133,7 +135,6 @@
 				<button class="rh-btn">{ui().t.saveWeight}</button>
 			</form>
 		{/key}
-		<a class="rh-btn bare week" href="/diary?w={mondayOf(data.date)}"><ChevronLeft size={18} />{ui().t.wholeWeek}</a>
 	</div>
 </main>
 
@@ -146,7 +147,6 @@
 	h1::first-letter { text-transform: uppercase; }
 	.dial { height: 212px; margin: 1.1rem 0; }
 	.panel { padding: 1.1rem 1rem 0.6rem; }
-	.panel.alone { margin-top: 1.4rem; }
 	.head { justify-content: space-between; margin-top: 1rem; border-bottom: 1px solid var(--pane-edge); }
 	.head .rh-btn { margin-right: -0.7rem; }
 	.none { padding: 0.8rem 0; }
@@ -164,5 +164,7 @@
 	.small { font-size: 0.95rem; color: var(--text-3); margin: 0.4rem 0; }
 	form { margin: 0.8rem 0 0.4rem; }
 	form input { width: 7rem; }
-	.week { margin-left: -0.8rem; text-decoration: none; color: var(--text-2); }
+	/* powrót jako osobny pasek między tarczą a panelem */
+	.back { display: flex; align-items: center; gap: 0.6rem; min-height: 46px; margin-bottom: 0.9rem; padding: 0 1rem; color: var(--text-1); font-size: 0.95rem; text-decoration: none; }
+	.back.alone { margin-top: 1.4rem; }
 </style>

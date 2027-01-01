@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import type { FoodLog } from '../types';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -11,6 +13,7 @@
 	import PendingList from './PendingList.svelte';
 	import { queue } from './queue.svelte';
 	import EnergyDial from './EnergyDial.svelte';
+	import WeekPicker from './WeekPicker.svelte';
 	import WeekSummary from './WeekSummary.svelte';
 
 	interface Data {
@@ -20,6 +23,8 @@
 		days: { date: string; weight: number | null; entries: FoodLog[] }[];
 		prev: string | null;
 		next: string | null;
+		/** dni z wpisami, od najstarszego */
+		logged: string[];
 		settings: { budget_kcal: number; protein_min_g: number | null; carbs_max_g: number | null; fat_max_g: number | null };
 		review: FoodLog[];
 	}
@@ -27,6 +32,19 @@
 	const ui = useUi();
 	let openId = $state<number | null>(null);
 	let logDay = $state<string | null>(null);
+	let choosing = $state(false);
+	let chosen: string | null = null;
+	// kalendarz ma swój wpis w historii: najpierw go zamykamy, dopiero potem zmieniamy tydzień
+	function pick(monday: string) {
+		chosen = monday;
+		history.back();
+	}
+	function onPicked() {
+		choosing = false;
+		const to = chosen;
+		chosen = null;
+		if (to && to !== data.monday) setTimeout(() => void goto(`/diary?w=${to}`), 0);
+	}
 	const opened = $derived(data.days.flatMap((d) => d.entries).find((e) => e.id === openId) ?? data.review.find((e) => e.id === openId) ?? null);
 	const total = (es: FoodLog[], k: 'calories' | 'protein' | 'carbs' | 'fat') => es.reduce((s, e) => s + (e[k] ?? 0), 0);
 	const targets = $derived({ kcal: data.settings.budget_kcal, protein: data.settings.protein_min_g, carbs: data.settings.carbs_max_g, fat: data.settings.fat_max_g });
@@ -49,7 +67,7 @@
 	<h1 class="rh-sr">{ui().t.diary}</h1>
 	<header class="rh-pane strip rh-bar">
 		{#if data.prev}<a class="rh-btn bare square" href="/diary?w={data.prev}" aria-label={ui().t.prevWeek}><ChevronLeft size={20} /></a>{:else}<button class="rh-btn bare square" disabled aria-label={ui().t.prevWeek}><ChevronLeft size={20} /></button>{/if}
-		{#if data.next}<a class="rh-btn bare" href="/diary">{title}</a>{:else}<button class="rh-btn bare" disabled>{title}</button>{/if}
+		<button class="rh-btn bare" onclick={() => (choosing = true)} aria-haspopup="dialog" title={ui().t.pickWeek}>{title}<CalendarDays size={20} strokeWidth={1.8} /></button>
 		{#if data.next}<a class="rh-btn bare square" href="/diary?w={data.next}" aria-label={ui().t.nextWeek}><ChevronRight size={20} /></a>{:else}<button class="rh-btn bare square" disabled aria-label={ui().t.nextWeek}><ChevronRight size={20} /></button>{/if}
 	</header>
 	{#if summary}
@@ -82,6 +100,7 @@
 	</div>
 </main>
 
+{#if choosing}<WeekPicker monday={data.monday} today={data.today} logged={data.logged} onPick={pick} onClose={onPicked} />{/if}
 {#if logDay}<AddMeal day={logDay} today={data.today} onClose={() => (logDay = null)} />{/if}
 {#if opened}<MealSheet entry={opened} today={data.today} onClose={() => (openId = null)} />{/if}
 
@@ -98,7 +117,7 @@
 	.head .rh-btn { margin-right: -0.7rem; }
 	.none { padding: 0.8rem 0; }
 	summary { display: flex; align-items: center; justify-content: space-between; min-height: 44px; cursor: pointer; color: var(--text-3); font-size: 0.88rem; }
-	h2 a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; }
+	h2 a { display: block; line-height: 44px; color: inherit; text-decoration: none; }
 	h2 a::first-letter { text-transform: uppercase; }
 	.more { display: flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text-2); font-size: 0.9rem; text-decoration: none; }
 	.more span { margin-left: auto; color: var(--text-3); }
