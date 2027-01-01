@@ -21,6 +21,9 @@ Decisions a maintainer needs to know.
   dial is one WebGL shader with no library: the full circle is 3000 kcal
   (more when the target is higher), starting at the bottom, a mark shows the daily target, and the coloured parts are
   energy from protein, carbs and fat. It pauses when idle and falls back to plain SVG without WebGL.
+- **Diary by week (Rhoe theme).** `/diary` shows one week from Monday, with arrows; `?w=` takes any date in it.
+  The dial shows the average day and the tiles count days on target (`src/lib/week.ts`). Only finished days
+  with entries count. The same tiles are left out of Charts in this theme.
 - **Charts in the Rhoe theme.** The four daily charts become one stacked kcal chart with a clickable legend;
   with one macro left it shows grams and that macro's target. It also adds a calendar, a 24-hour meal clock,
   a food-to-macro flow, a macro triangle and vitamins/minerals against the daily norm. They are plain SVG in

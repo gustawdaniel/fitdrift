@@ -18,7 +18,7 @@ const pl = {
 	from: 'rozpoznane jako', remembered: 'zapamiętany wybór', noKcal: 'brak kcal', noEntries: 'Brak wpisów', older: 'Starsze', newer: 'Nowsze', estShare: 'z szacunków', approx: 'około', unknownGrams: 'ilość nieznana',
 	offline: 'Brak połączenia', retryLater: 'Nie udało się. Spróbuj ponownie.', quota: 'Dzienny limit analiz się skończył. Wyszukiwarka i kody działają dalej.', conflict: 'Wpis zmienił się w międzyczasie. Pokazuję aktualny.', notUnderstood: 'Nie wiem, co poprawić. Napisz, który składnik się nie zgadza.', notFoundProduct: 'Nie ma tego kodu w bazie. Opisz produkt słowami.', aiDown: 'Analiza jest teraz niedostępna. Spróbuj za chwilę.',
 	weight: 'Waga', saveWeight: 'Zapisz wagę', details: 'Szczegóły', proteinOf: 'białka', carbsOf: 'węgli', fatOf: 'tłuszczu', withData: 'wpisów z danymi', latest: 'Ostatni posiłek', editMeal: 'Popraw posiłek', photoOf: 'Zdjęcie posiłku', remember: 'Zapamiętane na przyszłość', addDetails: 'Dopisz, co to było', dial: 'Energia dnia', mealName: 'Nazwa', movedTo: 'Przeniesiono na', storageFull: 'Telefon nie pozwolił zapisać. Zostań na tej stronie do końca wysyłania.',
-	goal: 'cel'
+	goal: 'cel', calories: 'Kalorie', thisWeek: 'Ten tydzień', lastWeek: 'Poprzedni tydzień', prevWeek: 'Wcześniejszy tydzień', nextWeek: 'Późniejszy tydzień', dailyAverage: 'średnio', todaySoFar: 'na razie', weekGoals: 'Cele w tym tygodniu', allGoals: 'wszystkie', weekNote: 'Dni w celu i średnia z zakończonych dni z wpisami', weekNoteToday: 'Średnia i cele pojawią się po pierwszym pełnym dniu'
 };
 const en: typeof pl = {
 	today: 'Today', yesterday: 'Yesterday', diary: 'Diary', recipes: 'Recipes', insights: 'Insights', settings: 'Settings',
@@ -36,7 +36,7 @@ const en: typeof pl = {
 	from: 'recognised as', remembered: 'remembered choice', noKcal: 'no kcal', noEntries: 'No entries', older: 'Older', newer: 'Newer', estShare: 'from estimates', approx: 'about', unknownGrams: 'amount unknown',
 	offline: 'No connection', retryLater: 'That didn’t work. Try again.', quota: 'Today’s AI estimates are used up. Search and barcodes still work.', conflict: 'This entry changed in the meantime. Showing the current one.', notUnderstood: 'I don’t know what to correct. Say which ingredient is off.', notFoundProduct: 'That code isn’t in the database. Describe the product instead.', aiDown: 'Estimates are unavailable right now. Try again in a moment.',
 	weight: 'Weight', saveWeight: 'Save weight', details: 'Details', proteinOf: 'protein', carbsOf: 'carbs', fatOf: 'fat', withData: 'entries with data', latest: 'Latest meal', editMeal: 'Edit meal', photoOf: 'Meal photo', remember: 'Remembered for next time', addDetails: 'Add what it was', dial: 'Energy of the day', mealName: 'Name', movedTo: 'Moved to', storageFull: 'This phone couldn’t store it. Stay on this page until it is sent.',
-	goal: 'goal'
+	goal: 'goal', calories: 'Calories', thisWeek: 'This week', lastWeek: 'Last week', prevWeek: 'Earlier week', nextWeek: 'Later week', dailyAverage: 'average', todaySoFar: 'so far', weekGoals: 'Goals this week', allGoals: 'all', weekNote: 'Days on target and the average of finished days with entries', weekNoteToday: 'Averages and goals appear after the first full day'
 };
 export type Msgs = typeof pl;
 export type Lang = 'pl' | 'en';
@@ -48,6 +48,7 @@ export interface Ui {
 	lang: Lang;
 	num: (n: number | null | undefined, digits?: number) => string;
 	day: (date: string, today: string) => string;
+	range: (from: string, to: string) => string;
 }
 export function makeUi(lang: Lang): Ui {
 	const t = msgs(lang);
@@ -61,7 +62,8 @@ export function makeUi(lang: Lang): Ui {
 			const [y, m, d] = today.split('-').map(Number);
 			if (date === new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10)) return t.yesterday;
 			return new Date(`${date}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
-		}
+		},
+		range: (from: string, to: string) => new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' }).formatRange(new Date(`${from}T12:00:00`), new Date(`${to}T12:00:00`))
 	};
 }
 export const provideUi = (get: () => Ui) => setContext(KEY, get);

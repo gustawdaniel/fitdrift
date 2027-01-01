@@ -9,7 +9,7 @@
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** zamiast „zostało”, np. przy średniej */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
@@ -22,7 +22,7 @@
 		return sum > 0 ? [(e[0] / sum) * filled, (e[1] / sum) * filled, (e[2] / sum) * filled, 0] : [0, 0, 0, filled];
 	});
 	const left = $derived(Math.round(target - kcal));
-	const spoken = $derived(`${ui().t.dial}: ${ui().num(kcal)} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
+	const spoken = $derived(`${caption ?? ui().t.dial}: ${ui().num(kcal)} ${ui().t.of} ${ui().num(target)} kcal. ${ui().t.protein} ${ui().num(protein)} g, ${ui().t.carbs} ${ui().num(carbs)} g, ${ui().t.fat} ${ui().num(fat)} g`);
 
 	// rysunek w skali 100: przeglądarki zaokrąglają bardzo małe pismo
 	const Z = 100;
@@ -30,7 +30,7 @@
 	const at = (part: number, r: number) => [-Math.sin(part * Math.PI * 2) * r * Z, Math.cos(part * Math.PI * 2) * r * Z];
 	const ticks = $derived(Array.from({ length: scale / 100 }, (_, i) => (i + 1) * 100).map((k) => ({ k, part: k / scale, big: k % 500 === 0 })));
 	// liczba tuż obok celu weszłaby na jego podpis
-	const labels = $derived(ticks.filter((t) => t.big && Math.abs(t.k - target) >= 150));
+	const labels = $derived(ticks.filter((t) => !small && t.big && Math.abs(t.k - target) >= 150));
 	const COLORS = ['var(--protein)', 'var(--carbs)', 'var(--fat)', 'var(--text-3)'];
 	const arcs = $derived(slices.map((v, i) => ({ v, from: slices.slice(0, i).reduce((a, b) => a + b, 0), color: COLORS[i] })).filter((a) => a.v > 0.001));
 	// poświata za tarczą: za makrami świecą tylko ich kolory, czerwień obręczy wygasa miękko przy ich brzegach
@@ -66,7 +66,7 @@
 </script>
 
 <div class="space">
-	<div class="dial" role="img" aria-label={spoken}>
+	<div class="dial" class:small role="img" aria-label={spoken}>
 		<div class="glow" style:background={glow}></div>
 		<div class="glow tight" style:background={glow}></div>
 		<canvas bind:this={canvas} class:drawn={dial}></canvas>
@@ -82,14 +82,14 @@
 			{#each labels as t (t.k)}<text x={at(t.part, 1.222)[0]} y={at(t.part, 1.222)[1]} class:on={t.part <= filled}>{t.k}</text>{/each}
 			{#if target > 0}
 				<line x1={at(target / scale, 1.02)[0]} y1={at(target / scale, 1.02)[1]} x2={at(target / scale, 1.14)[0]} y2={at(target / scale, 1.14)[1]} class="goal" />
-				<text x={at(target / scale, 1.222)[0]} y={at(target / scale, 1.222)[1]} class="goal">{ui().t.goal}</text>
+				{#if !small}<text x={at(target / scale, 1.222)[0]} y={at(target / scale, 1.222)[1]} class="goal">{ui().t.goal}</text>{/if}
 			{/if}
 		</svg>
 		<div class="read rh-num" aria-hidden="true">
-			<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>
+			{#if !small}<span class="full" class:on={target > 0 && kcal >= target}><Fuel size="100%" strokeWidth={1.6} /></span>{/if}
 			<strong>{ui().num(kcal)}</strong>
 			<span>/ {ui().num(target)} kcal</span>
-			<span class="left">{ui().num(Math.abs(left))} {left >= 0 ? ui().t.left : ui().t.over}</span>
+			<span class="left">{caption ?? `${ui().num(Math.abs(left))} ${left >= 0 ? ui().t.left : ui().t.over}`}</span>
 		</div>
 	</div>
 </div>

@@ -89,7 +89,8 @@
 	display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem;
 	border: 0; border-radius: 12px; background: var(--face); color: var(--text-1); font-family: var(--ui); font-size: 0.95rem; font-weight: inherit; letter-spacing: 0.02em; cursor: pointer;
 }
-.rh-btn:hover:not(:disabled) { background: var(--face-on); }
+/* tylko przy myszy: na telefonie podświetlenie zostawałoby po dotknięciu */
+@media (hover: hover) { .rh-btn:hover:not(:disabled) { background: var(--face-on); } }
 .rh-btn:disabled { opacity: 0.45; cursor: default; }
 .rh-btn.on { background: var(--face-on); color: var(--kcal); }
 .rh-btn.main { background: linear-gradient(100deg, #d4142ac2, #a00d22b8); font-weight: 500; }
@@ -113,4 +114,9 @@
 .rh-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
 .rh-head h1 { margin: 0; font: 300 1.3rem Oxanium, sans-serif; letter-spacing: 0.03em; }
 .rh-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c, var(--kcal)); box-shadow: 0 0 8px var(--c, var(--kcal)); }
+/* belka na samej górze: dzień na Dziś, tydzień w Dzienniku */
+.rh-bar { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-width: 0; }
+.rh-bar .rh-btn { min-height: 48px; text-decoration: none; }
+.rh-bar .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
+.rh-bar .rh-btn:disabled:not(.square) { opacity: 1; }
 .rh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

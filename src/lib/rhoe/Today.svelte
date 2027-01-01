@@ -64,7 +64,7 @@
 
 <main>
 	<h1 class="rh-sr">FitDrift, {ui().day(data.day, data.today)}</h1>
-	<header class="rh-pane strip days">
+	<header class="rh-pane strip rh-bar days">
 		<button class="rh-btn bare square" onclick={() => move(-1)} aria-label={ui().t.prevDay}><ChevronLeft size={20} /></button>
 		<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
 		<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
@@ -106,10 +106,6 @@
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
 	.dial { flex: 1 1 0; min-height: 270px; margin: 1.4rem 0; }
 	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }
-	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-width: 0; }
-	.days .rh-btn { min-height: 48px; }
-	.days .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
-	.days .rh-btn:disabled:not(.square) { opacity: 1; }
 	.macros { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin: 0 0 1.6rem; padding: 0; }
 	.macros li { display: flex; flex-direction: column; gap: 0.3rem; }
 	.what { color: var(--c); font-size: 0.78rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; }

@@ -84,30 +84,33 @@
 		</nav>
 	</header>
 
-	<section class="card">
-		{#if logged.length}
-			<div class="stats" title="Liczone tylko dni z wpisami">
-				{#each stats as s (s.key)}
-					<div>
-						<span class="stat-icon {s.key}"><s.icon size={16} /></span>
-						{#if s.ok != null}
-							<strong>{s.ok}<small>/{s.of}</small></strong>
-						{:else}
-							<strong>—</strong>
-						{/if}
-						<span class="muted">śr. {fmt(s.avg)} {s.unit}</span>
+	<!-- w motywie Rhoe kafelki są w Dzienniku, przy każdym tygodniu -->
+	{#if !data.more || !logged.length}
+		<section class="card">
+			{#if logged.length}
+				<div class="stats" title="Liczone tylko dni z wpisami">
+					{#each stats as s (s.key)}
+						<div>
+							<span class="stat-icon {s.key}"><s.icon size={16} /></span>
+							{#if s.ok != null}
+								<strong>{s.ok}<small>/{s.of}</small></strong>
+							{:else}
+								<strong>—</strong>
+							{/if}
+							<span class="muted">śr. {fmt(s.avg)} {s.unit}</span>
+						</div>
+					{/each}
+					<div class="both">
+						<span class="stat-icon good"><CircleCheck size={16} /></span>
+						<strong>{allOk.ok}<small>/{allOk.of}</small></strong>
+						<span class="muted">wszystkie cele</span>
 					</div>
-				{/each}
-				<div class="both">
-					<span class="stat-icon good"><CircleCheck size={16} /></span>
-					<strong>{allOk.ok}<small>/{allOk.of}</small></strong>
-					<span class="muted">wszystkie cele</span>
 				</div>
-			</div>
-		{:else}
-			<p class="muted">Brak wpisów w ostatnich {data.days} dniach.</p>
-		{/if}
-	</section>
+			{:else}
+				<p class="muted">Brak wpisów w ostatnich {data.days} dniach.</p>
+			{/if}
+		</section>
+	{/if}
 
 	{#if data.more}
 		<section class="card">
