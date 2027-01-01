@@ -1,0 +1,72 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { db, insertFoodLog, localDate } from './db';
+import { handleRpc } from './mcp';
+import { createToken, listTokens, tokenUser, type TokenScope } from './tokens';
+
+const READ_TOOLS = ['get_day', 'get_insights', 'get_summary', 'get_weight_history', 'search_food'];
+const BLOCKED: [string, Record<string, unknown>][] = [
+	['add_meal', { name: 'Jabłko', calories: 80 }],
+	['estimate_meal', { description: '2 jajka' }],
+	['update_meal', { id: 1, quantity: 50 }],
+	['delete_meal', { id: 1 }],
+	['log_weight', { weight_kg: 70 }]
+];
+
+let uid: number;
+
+beforeEach(() => {
+	expect(process.env.FITDRIFT_DB).toBe(':memory:');
+	const d = db();
+	for (const t of ['users', 'api_tokens', 'food_logs', 'weights', 'ai_usage']) d.exec(`DELETE FROM ${t}`);
+	const info = d
+		.prepare('INSERT INTO users (google_sub, email, name, created_at) VALUES (?, ?, ?, ?)')
+		.run('sub-token', 'token@example.com', 'Test User', new Date().toISOString());
+	uid = Number(info.lastInsertRowid);
+});
+
+const login = (scope?: TokenScope) => tokenUser(`Bearer ${createToken(uid, 'Test', scope).token}`)!;
+
+async function rpc(user: ReturnType<typeof login>, method: string, params: Record<string, unknown> = {}) {
+	const res = (await handleRpc({ jsonrpc: '2.0', id: 1, method, params }, user)) as { result: any };
+	return res.result;
+}
+const toolNames = async (user: ReturnType<typeof login>) => (await rpc(user, 'tools/list')).tools.map((t: { name: string }) => t.name).sort();
+
+describe('zakres tokenu', () => {
+	it('domyślnie daje pełny dostęp, a lista pokazuje zakres', () => {
+		expect(login().scope).toBe('full');
+		expect(login('read').scope).toBe('read');
+		expect(listTokens(uid).map((t) => t.scope)).toEqual(['read', 'full']);
+	});
+
+	it('token tylko do odczytu widzi wyłącznie narzędzia odczytu', async () => {
+		expect(await toolNames(login('read'))).toEqual(READ_TOOLS);
+		expect(await toolNames(login('full'))).toEqual([...READ_TOOLS, ...BLOCKED.map(([name]) => name)].sort());
+	});
+
+	it('token tylko do odczytu czyta dzień', async () => {
+		insertFoodLog(uid, { name: 'Owsianka', meal: null, quantity: 200, units: 'g', calories: 300, protein: 10, fat: 5, carbs: 50 });
+		const res = await rpc(login('read'), 'tools/call', { name: 'get_day', arguments: {} });
+		expect(res.isError).toBeUndefined();
+		expect(res.structuredContent.totals.kcal).toBe(300);
+	});
+
+	it.each(BLOCKED)('token tylko do odczytu nie wywoła %s, nawet znając nazwę', async (name, args) => {
+		const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('bez sieci'));
+		const { id } = insertFoodLog(uid, { name: 'Chleb', meal: null, quantity: 100, units: 'g', calories: 250, protein: 8, fat: 2, carbs: 50 });
+		const res = await rpc(login('read'), 'tools/call', { name, arguments: 'id' in args ? { ...args, id } : args });
+
+		expect(res.isError).toBe(true);
+		expect(res.content[0].text).toContain('tylko do odczytu');
+		expect(fetchMock).not.toHaveBeenCalled();
+		fetchMock.mockRestore();
+		expect(db().prepare('SELECT id, quantity, deleted FROM food_logs').all()).toEqual([{ id, quantity: 100, deleted: 0 }]);
+		expect(db().prepare('SELECT COUNT(*) AS n FROM weights').get()).toEqual({ n: 0 });
+		expect(db().prepare('SELECT COUNT(*) AS n FROM ai_usage').get()).toEqual({ n: 0 });
+	});
+
+	it('token z pełnym dostępem nadal zapisuje', async () => {
+		const res = await rpc(login('full'), 'tools/call', { name: 'log_weight', arguments: { weight_kg: 70 } });
+		expect(res.structuredContent).toMatchObject({ date: localDate(), weight_kg: 70 });
+	});
+});

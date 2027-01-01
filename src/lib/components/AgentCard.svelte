@@ -15,17 +15,24 @@
 		id: number;
 		name: string;
 		prefix: string;
+		scope: 'full' | 'read';
 		created_at: string;
 		last_used_at: string | null;
 	}
 	let { tokens, mcpUrl, onError }: { tokens: ApiToken[]; mcpUrl: string; onError: (e: unknown) => void } = $props();
 
 	let name = $state('');
+	let scope = $state<'full' | 'read'>('full');
 	let busy = $state(false);
 	let fresh = $state<string | null>(null);
 	let copied = $state<string | null>(null);
 	let armed = $state<number | null>(null);
 	let tab = $state<'code' | 'desktop' | 'other'>('code');
+
+	const SCOPES = [
+		{ key: 'full', label: 'Pełny dostęp', hint: 'Agent może czytać, dodawać, poprawiać i usuwać wpisy.' },
+		{ key: 'read', label: 'Tylko odczyt', hint: 'Agent widzi posiłki, podsumowania i wagę, ale niczego nie zmieni i nie zużyje limitu analiz AI.' }
+	] as const;
 
 	const token = $derived(fresh ?? '<TWÓJ_TOKEN>');
 	const snippets = $derived({
@@ -70,7 +77,7 @@
 			const res = await fetch('/api/tokens', {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ name: name.trim() || undefined })
+				body: JSON.stringify({ name: name.trim() || undefined, scope })
 			});
 			const d = await readJson(res, 'Nie udało się utworzyć tokenu');
 			fresh = d.token;
@@ -116,7 +123,7 @@
 					<span class="key"><KeyRound size={15} /></span>
 					<div class="meta">
 						<strong>{t.name}</strong>
-						<span>{t.prefix}… · użyty: {when(t.last_used_at)}</span>
+						<span>{t.prefix}… · {t.scope === 'read' ? 'tylko odczyt' : 'pełny dostęp'} · użyty: {when(t.last_used_at)}</span>
 					</div>
 					<button
 						class="revoke"
@@ -133,6 +140,12 @@
 		</ul>
 	{/if}
 
+	<div class="tabs scope" role="group" aria-label="Zakres tokenu">
+		{#each SCOPES as s (s.key)}
+			<button aria-pressed={scope === s.key} class:active={scope === s.key} onclick={() => (scope = s.key)}>{s.label}</button>
+		{/each}
+	</div>
+	<p class="hint">{SCOPES.find((s) => s.key === scope)!.hint}</p>
 	<div class="create">
 		<input bind:value={name} placeholder="Nazwa, np. Claude na laptopie" maxlength="60" aria-label="Nazwa tokenu" onkeydown={(e) => e.key === 'Enter' && create()} />
 		<button class="primary add" onclick={create} disabled={busy}><Plus size={17} strokeWidth={2.5} />Token</button>
