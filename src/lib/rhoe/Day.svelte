@@ -123,6 +123,7 @@
 	dt { color: var(--text-2); }
 	.facts { margin-top: 1.2rem; }
 	.facts div { display: grid; grid-template-columns: 7.2rem minmax(0, 1fr); gap: 0.8rem; align-items: baseline; padding: 0.55rem 0; border-top: 1px solid var(--grid); }
+	@media (min-width: 900px) { .facts div { grid-template-columns: 15rem minmax(0, 1fr); } }
 	.facts dt { font-size: 0.85rem; }
 	.facts dd { font-family: var(--sentence); font-size: 1.1rem; line-height: 1.25; text-align: right; }
 	.facts small { display: block; color: var(--text-3); font-family: var(--ui); font-size: 0.8rem; }
