@@ -3,7 +3,6 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import Settings from '@lucide/svelte/icons/settings-2';
 	import type { FoodLog } from '../types';
 	import { shrinkPhoto } from './capture';
 	import EnergySphere from './EnergySphere.svelte';
@@ -11,6 +10,8 @@
 	import LogSheet from './LogSheet.svelte';
 	import MealSheet from './MealSheet.svelte';
 	import { clock, useUi } from './msgs';
+	import VoiceButton from './VoiceButton.svelte';
+	import type { Media } from './capture';
 	import PendingList from './PendingList.svelte';
 	import { queue } from './queue.svelte';
 
@@ -23,6 +24,9 @@
 	let { data }: { data: Data } = $props();
 	const ui = useUi();
 	let logging = $state(false);
+	let text = $state('');
+	let recording = $state(false);
+	const typed = $derived(text.trim());
 	let openId = $state<number | null>(null);
 	let camera: HTMLInputElement;
 	const opened = $derived(data.entries.find((e) => e.id === openId) ?? null);
@@ -51,31 +55,33 @@
 		const to = new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 		void goto(to >= data.today ? '/' : `/?d=${to}`, { reset: false });
 	}
+	async function send(image: Media | null) {
+		const note = typed;
+		const date = data.day;
+		const kept = await queue.add({ text: note, image, date, time: date === data.today ? clock() : null });
+		text = '';
+		if (!kept) queue.say({ text: ui().t.storageFull, bad: true });
+	}
 	async function onPhoto(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
-		const isToday = data.day === data.today;
-		const time = isToday ? clock() : null;
-		const date = data.day;
 		logging = false;
-		const kept = await queue.add({ text: '', image: await shrinkPhoto(file), date, time });
-		if (!kept) queue.say({ text: ui().t.storageFull, bad: true });
+		await send(await shrinkPhoto(file));
 	}
 </script>
 
 <main>
 	<h1 class="rh-sr">FitDrift, {ui().day(data.day, data.today)}</h1>
+	<header class="rh-pane days">
+		<button class="rh-btn bare square" onclick={() => move(-1)} aria-label={ui().t.prevDay}><ChevronLeft size={20} /></button>
+		<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
+		<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
+	</header>
 	<div class="sphere"><EnergySphere {energy} absorbed={queue.absorbed} label={spoken} /></div>
-	<a class="rh-btn bare square settings" href="/settings" aria-label={ui().t.settings}><Settings size={21} strokeWidth={1.6} /></a>
 
 	<section class="rh-pane panel">
-		<div class="days">
-			<button class="rh-btn bare square" onclick={() => move(-1)} aria-label={ui().t.prevDay}><ChevronLeft size={20} /></button>
-			<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
-			<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
-		</div>
 		<div class="energy rh-num">
 			<p class="kcal"><strong>{ui().num(kcal)}</strong> / {ui().num(target)} kcal</p>
 			<p class="left">{ui().num(Math.abs(left))} {left >= 0 ? ui().t.left : ui().t.over}</p>
@@ -89,10 +95,19 @@
 				</li>
 			{/each}
 		</ul>
-		<div class="rh-row log">
-			<button class="rh-btn main big" onclick={() => (logging = true)}>{ui().t.logFood}</button>
-			<button class="rh-btn cam" onclick={() => camera.click()} aria-label={ui().t.camera} title={ui().t.camera}><Camera size={24} strokeWidth={1.6} /></button>
-		</div>
+		<form onsubmit={(e) => (e.preventDefault(), typed.length > 2 && send(null))}>
+			<label for="what">{ui().t.describe}</label>
+			<div class="rh-row">
+				{#if recording}<p class="rh-text listening" role="status">{ui().t.listening}…</p>
+				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.example} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
+				<VoiceButton bind:recording onVoice={send} onProblem={(t) => queue.say({ text: t, bad: true })} />
+			</div>
+			<div class="rh-row log">
+				{#if typed.length > 2}<button class="rh-btn main big">{ui().t.send}</button>
+				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = true)}>{ui().t.more}</button>{/if}
+				<button type="button" class="rh-btn cam" class:main={typed.length <= 2} onclick={() => camera.click()} aria-label={ui().t.camera} title={ui().t.camera}><Camera size={24} strokeWidth={1.6} /></button>
+			</div>
+		</form>
 		<PendingList />
 		{#if latest}<div class="latest"><EntryRow entry={latest} onOpen={(e) => (openId = e.id)} /></div>
 		{:else if !queue.open.length && !queue.outgoing.length}<p class="rh-text none">{ui().t.nothingYet}</p>{/if}
@@ -106,9 +121,10 @@
 <style>
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - 1rem - var(--tabbar-h) - 2rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
 	.sphere { flex: 1 1 0; min-height: 210px; margin: 0 -1rem -1.2rem; }
-	.settings { position: absolute; top: calc(env(safe-area-inset-top) + 0.5rem); right: -0.4rem; z-index: 2; }
-	.panel { position: relative; z-index: 1; padding: 0.3rem 1rem 0.5rem; }
-	.days { display: flex; align-items: center; justify-content: space-between; margin: 0 -0.7rem; }
+	.panel { position: relative; z-index: 1; padding: 0.9rem 1rem 0.5rem; }
+	.days { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-radius: 0 0 16px 16px; border-top: 0; }
+	.days .rh-btn { min-height: 48px; }
+	.days .rh-btn:not(.square) { flex: 1; color: var(--text-1); font-size: 1.1rem; }
 	.days .rh-btn:disabled:not(.square) { opacity: 1; }
 	.energy { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
 	.energy p { margin: 0; color: var(--text-2); font-size: 0.95rem; }
@@ -119,8 +135,13 @@
 	.val { font-size: 0.9rem; white-space: nowrap; }
 	.bar { height: 2px; margin-top: 0.25rem; background: var(--track); }
 	.bar i { display: block; height: 100%; background: var(--c); box-shadow: 0 0 8px var(--c); transition: width 0.6s; }
-	.big { flex: 1; min-height: 56px; font-size: 1.15rem; letter-spacing: 0.05em; }
-	.cam { width: 64px; min-height: 56px; padding: 0; flex: none; }
+	label { display: block; margin-bottom: 0.4rem; font-size: 1rem; color: var(--text-1); }
+	form { margin: 0; }
+	textarea { resize: none; border-color: color-mix(in srgb, var(--kcal) 55%, transparent); }
+	.listening { flex: 1; color: var(--bad-text); }
+	.log { margin-top: 0.5rem; }
+	.big { flex: 1; min-height: 52px; font-size: 1.05rem; }
+	.cam { width: 64px; min-height: 52px; padding: 0; flex: none; }
 	.latest { margin-top: 0.3rem; }
 	.none { padding: 0.9rem 0 0.5rem; }
 	@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }

@@ -4,6 +4,7 @@
 	import Atom from '@lucide/svelte/icons/orbit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChartSpline from '@lucide/svelte/icons/chart-spline';
+	import Settings from '@lucide/svelte/icons/settings-2';
 	import { useUi } from './msgs';
 	import { queue } from './queue.svelte';
 
@@ -13,7 +14,8 @@
 	const TABS = [
 		{ href: '/', key: 'today', icon: Atom },
 		{ href: '/diary', key: 'diary', icon: BookOpen },
-		{ href: '/charts', key: 'insights', icon: ChartSpline }
+		{ href: '/charts', key: 'insights', icon: ChartSpline },
+		{ href: '/settings', key: 'settings', icon: Settings }
 	] as const;
 	const active = (href: string) => (href === '/' ? page.url.pathname === '/' : page.url.pathname.startsWith(href));
 	let undoing = $state(false);
