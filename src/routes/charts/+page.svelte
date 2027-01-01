@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import FoodFlow from '../../lib/components/charts/FoodFlow.svelte';
 	import MacroChart from '../../lib/components/charts/MacroChart.svelte';
 	import MacroTriangle from '../../lib/components/charts/MacroTriangle.svelte';
 	import MealClock from '../../lib/components/charts/MealClock.svelte';
 	import NutrientRose from '../../lib/components/charts/NutrientRose.svelte';
 	import YearMap from '../../lib/components/charts/YearMap.svelte';
-	import GoalChart from '../../lib/components/GoalChart.svelte';
 	import WeightChart from '../../lib/components/WeightChart.svelte';
 	import MacroHourChart from '../../lib/components/MacroHourChart.svelte';
 	import WeekdayHeatmap from '../../lib/components/WeekdayHeatmap.svelte';
@@ -65,8 +63,6 @@
 	});
 
 	const targets = $derived({ kcal: data.settings.budget_kcal, protein: data.settings.protein_min_g, carbs: data.settings.carbs_max_g, fat: data.settings.fat_max_g });
-	const seriesFor = (key: Key) => data.series.map((p) => ({ date: p.date, value: p[key], entries: p.entries }));
-	const openDay = (date: string) => goto(date === data.today ? '/' : data.theme === 'rhoe' ? `/diary/${date}` : `/?d=${date}`);
 	const fmt = (n: number | null) => (n == null ? '—' : Math.round(n).toLocaleString('pl-PL'));
 </script>
 
@@ -85,7 +81,7 @@
 	</header>
 
 	<!-- w motywie Rhoe kafelki są w Dzienniku, przy każdym tygodniu -->
-	{#if !data.more || !logged.length}
+	{#if data.theme !== 'rhoe' || !logged.length}
 		<section class="card">
 			{#if logged.length}
 				<div class="stats" title="Liczone tylko dni z wpisami">
@@ -112,21 +108,19 @@
 		</section>
 	{/if}
 
-	{#if data.more}
+	<section class="card">
+		<h2 class="card-title"><Flame size={17} class="kcal-c" />Kalorie i makra</h2>
+		<MacroChart series={data.series} today={data.today} {targets} />
+	</section>
+	<section class="card">
+		<h2 class="card-title"><Grid size={17} />Kalendarz</h2>
+		<YearMap days={data.more.year} today={data.today} />
+	</section>
+	{#if data.more.meals.length}
 		<section class="card">
-			<h2 class="card-title"><Flame size={17} class="kcal-c" />Kalorie i makra</h2>
-			<MacroChart series={data.series} today={data.today} {targets} />
+			<h2 class="card-title"><Orbit size={17} />Zegar posiłków</h2>
+			<MealClock meals={data.more.meals} today={data.today} days={data.days} />
 		</section>
-		<section class="card">
-			<h2 class="card-title"><Grid size={17} />Kalendarz</h2>
-			<YearMap days={data.more.year} today={data.today} />
-		</section>
-		{#if data.more.meals.length}
-			<section class="card">
-				<h2 class="card-title"><Orbit size={17} />Zegar posiłków</h2>
-				<MealClock meals={data.more.meals} today={data.today} days={data.days} />
-			</section>
-		{/if}
 	{/if}
 
 	<section class="card">
@@ -146,37 +140,19 @@
 		<WeekdayHeatmap patterns={data.patterns} />
 	</section>
 
-	{#if data.more}
-		{#if data.more.foods.length}
-			<section class="card">
-				<h2 class="card-title"><Waypoints size={17} />Skąd biorą się kalorie</h2>
-				<FoodFlow foods={data.more.foods} days={logged.length} />
-			</section>
-			<section class="card">
-				<h2 class="card-title"><Triangle size={17} />Trójkąt makr</h2>
-				<MacroTriangle series={data.series} today={data.today} {targets} />
-			</section>
-			<section class="card">
-				<h2 class="card-title"><Pill size={17} />Witaminy i minerały</h2>
-				<NutrientRose nutrients={data.more.nutrients} />
-			</section>
-		{/if}
-	{:else}
-		{#each METRICS as m (m.key)}
-			<section class="card">
-				<h2 class="card-title"><m.icon size={17} class="{m.key}-c" />{m.label}</h2>
-				<GoalChart
-					series={seriesFor(m.key)}
-					target={m.target}
-					kind={m.kind}
-					unit={m.unit}
-					label={m.label}
-					selected=""
-					today={data.today}
-					onSelect={openDay}
-				/>
-			</section>
-		{/each}
+	{#if data.more.foods.length}
+		<section class="card">
+			<h2 class="card-title"><Waypoints size={17} />Skąd biorą się kalorie</h2>
+			<FoodFlow foods={data.more.foods} days={logged.length} />
+		</section>
+		<section class="card">
+			<h2 class="card-title"><Triangle size={17} />Trójkąt makr</h2>
+			<MacroTriangle series={data.series} today={data.today} {targets} />
+		</section>
+		<section class="card">
+			<h2 class="card-title"><Pill size={17} />Witaminy i minerały</h2>
+			<NutrientRose nutrients={data.more.nutrients} />
+		</section>
 	{/if}
 
 	<section class="card" id="weight">

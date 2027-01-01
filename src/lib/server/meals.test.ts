@@ -274,7 +274,7 @@ describe('poprawka słowami', () => {
 
 describe('MCP', () => {
 	const call = async (name: string, args: Record<string, unknown>) => {
-		const r = (await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { id: UID } as never)) as { result: { isError?: boolean; content: { text: string }[] } };
+		const r = (await handleRpc({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }, { id: UID, scope: 'full' } as never)) as { result: { isError?: boolean; content: { text: string }[] } };
 		return { error: !!r.result.isError, text: r.result.content[0].text };
 	};
 

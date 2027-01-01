@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import X from '@lucide/svelte/icons/x';
-	import { call } from '../rhoe/api';
+	import { call } from '../api';
 
 	/** Język nowych widoków i zapamiętane produkty. */
 	interface Preference {

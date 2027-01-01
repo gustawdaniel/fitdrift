@@ -137,8 +137,8 @@ Create a personal token in **Settings** and add the server to your MCP client:
 }
 ```
 
-A token has either full access or read-only access (*Tylko odczyt*). A read-only token can use `get_day`, `get_summary`,
-`get_insights`, `get_weight_history` and `search_food`. It can't change the diary or spend the daily AI limit.
+A token has either full access or read-only access (*Tylko odczyt*). A read-only token can use `get_day`, `get_meal`,
+`get_summary`, `get_insights`, `get_weight_history` and `search_food`. It can't change the diary or spend the daily AI limit.
 
 ## Privacy
 

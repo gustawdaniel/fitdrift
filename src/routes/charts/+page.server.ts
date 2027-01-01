@@ -11,8 +11,7 @@ export function load({ url, locals }) {
 	const n = Number(url.searchParams.get('n'));
 	const days = (RANGES as readonly number[]).includes(n) ? n : 30;
 	const settings = getSettings(uid);
-	// dodatkowe wykresy są na razie tylko w motywie Rhoe
-	const more = settings.theme === 'rhoe' ? { ...chartDetails(chartRows(uid, today, days), today), year: dailySeries(uid, today, 371).map(({ date, kcal, entries }) => ({ date, kcal, entries })) } : null;
+	const more = { ...chartDetails(chartRows(uid, today, days), today), year: dailySeries(uid, today, 371).map(({ date, kcal, entries }) => ({ date, kcal, entries })) };
 	// cele zawsze z ustawień — budżety z Lose It były liczone z błędnego profilu
 	return { today, days, ranges: RANGES, series: dailySeries(uid, today, days), byHour: hourlyMacros(uid, today, days), patterns: weekdayPatterns(uid), weights: weightSeries(uid), settings, more };
 }

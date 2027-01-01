@@ -39,8 +39,6 @@
 	import ChartLine from '@lucide/svelte/icons/chart-line';
 	import SourceIcon from '../lib/components/SourceIcon.svelte';
 
-	import RhoeToday from '../lib/rhoe/Today.svelte';
-
 	let { data } = $props();
 
 	let text = $state('');
@@ -500,8 +498,9 @@
 	<title>FitDrift — Żywienie & Waga</title>
 </svelte:head>
 
-{#if data.theme === 'rhoe'}
-	<RhoeToday {data} />
+{#if data.todayView}
+	{@const TodayView = data.todayView}
+	<TodayView {data} />
 {:else}
 {#if scanning}
 	<BarcodeScanner onScan={onScan} onClose={() => (scanning = false)} />

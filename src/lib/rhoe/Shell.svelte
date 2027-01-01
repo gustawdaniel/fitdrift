@@ -1,15 +1,18 @@
 <script lang="ts">
+	import './rhoe.css';
 	import { onMount, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Atom from '@lucide/svelte/icons/orbit';
 	import BookOpen from '@lucide/svelte/icons/book-open';
 	import ChartSpline from '@lucide/svelte/icons/chart-spline';
 	import Settings from '@lucide/svelte/icons/settings-2';
-	import { useUi } from './msgs';
+	import { makeUi, provideUi } from './msgs';
 	import { queue } from './queue.svelte';
 
-	let { user, children }: { user: number; children: Snippet } = $props();
-	const ui = useUi();
+	let { user, lang, children }: { user: number; lang: 'pl' | 'en'; children: Snippet } = $props();
+	const currentUi = $derived(makeUi(lang));
+	const ui = () => currentUi;
+	provideUi(ui);
 	onMount(() => queue.start(user));
 	const TABS = [
 		{ href: '/', key: 'today', icon: Atom },
