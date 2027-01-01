@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Camera from '@lucide/svelte/icons/camera';
+	import ScanBarcode from '@lucide/svelte/icons/scan-barcode';
 	import Logo from '../components/LogoIcon.svelte';
 	import type { FoodLog } from '../types';
 	import { energyError } from '../uncertainty';
@@ -21,7 +22,7 @@
 	}
 	let { data }: { data: Data } = $props();
 	const ui = useUi();
-	let logging = $state(false);
+	let logging = $state<'list' | 'scan' | null>(null);
 	let text = $state('');
 	let recording = $state(false);
 	const typed = $derived(text.trim());
@@ -50,7 +51,7 @@
 		const file = input.files?.[0];
 		input.value = '';
 		if (!file) return;
-		logging = false;
+		logging = null;
 		await send(await shrinkPhoto(file));
 	}
 </script>
@@ -78,7 +79,8 @@
 				{:else}<textarea id="what" class="rh-field" rows={2} bind:value={text} placeholder={ui().t.describe} maxlength="1000" enterkeyhint="send" onkeydown={(e) => e.key === 'Enter' && !e.shiftKey && (e.preventDefault(), typed.length > 2 && send(null))}></textarea>{/if}
 				<VoiceButton size={24} bind:recording onVoice={send} onProblem={(t) => queue.say({ text: t, bad: true })} />
 				{#if typed.length > 2}<button class="rh-btn main big">{ui().t.send}</button>
-				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = true)}>{ui().t.more}</button>{/if}
+				{:else}<button type="button" class="rh-btn big" onclick={() => (logging = 'list')}>{ui().t.more}</button>{/if}
+				<button type="button" class="rh-btn square" onclick={() => (logging = 'scan')} aria-label={ui().t.barcode} title={ui().t.barcode}><ScanBarcode size={24} strokeWidth={1.6} /></button>
 				<button type="button" class="rh-btn square" onclick={() => camera.click()} aria-label={ui().t.camera} title={ui().t.camera}><Camera size={24} strokeWidth={1.6} /></button>
 			</div>
 		</form>
@@ -89,7 +91,7 @@
 	<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
 </main>
 
-{#if logging}<LogSheet day={data.today} today={data.today} onClose={() => (logging = false)} onCamera={() => camera.click()} />{/if}
+{#if logging}<LogSheet day={data.today} today={data.today} scan={logging === 'scan'} onClose={() => (logging = null)} onCamera={() => camera.click()} />{/if}
 {#if opened}<MealSheet entry={opened} today={data.today} onClose={() => (openId = null)} />{/if}
 
 <style>
@@ -109,16 +111,17 @@
 	form { margin: 0; }
 	textarea { resize: none; border: 0; border-left: 4px solid #ff1a2e; background: #000; box-shadow: inset 0 0 0 1px #ffffff38, inset 26px 0 30px -18px #ff142866; }
 	.listening { flex: 1; color: var(--bad-text); }
-	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą */
-	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
+	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą; skaner obok aparatu */
+	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
 	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
+	.ways > :is(textarea, .listening) { grid-column: span 2; }
 	.ways textarea { height: 100%; padding: 0.45rem 1rem; }
 	.ways textarea::placeholder { color: var(--text-2); font-size: 1.15rem; line-height: 2.8rem; }
 	.ways .listening { align-self: center; }
-	.big { font-size: 1.05rem; }
+	.big { padding: 0 0.6rem; font-size: 1rem; line-height: 1.2; }
 	.latest { margin-top: 0.9rem; }
 	.none { padding: 0.9rem 0 0.5rem; }
 	/* niższe telefony: ostatni posiłek ma się zmieścić nad zakładkami */
@@ -126,7 +129,7 @@
 		.dial { min-height: 242px; margin: 1.1rem 0; }
 		.panel { padding: 1.1rem 1.1rem 0.3rem; }
 		.macros { margin-bottom: 1.25rem; }
-		.ways { grid-template-columns: minmax(0, 1fr) 56px; grid-auto-rows: 56px; gap: 0.65rem; }
+		.ways { grid-template-columns: minmax(0, 1fr) 56px 56px; grid-auto-rows: 56px; gap: 0.65rem; }
 		.ways textarea::placeholder { line-height: 2.5rem; }
 		.latest { margin-top: 0.45rem; }
 	}

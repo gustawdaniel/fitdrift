@@ -24,7 +24,7 @@
 		calories: number | null;
 		times: number;
 	}
-	let { day, today, onClose, onCamera }: { day: string; today: string; onClose: () => void; onCamera: () => void } = $props();
+	let { day, today, onClose, onCamera, scan = false }: { day: string; today: string; onClose: () => void; onCamera: () => void; /** od razu skaner kodu; anulowanie zamyka wtedy całość */ scan?: boolean } = $props();
 	const ui = useUi();
 	let text = $state('');
 	// svelte-ignore state_referenced_locally
@@ -36,7 +36,8 @@
 	let pickedFrom = $state<'search' | 'barcode'>('search');
 	let grams = $state<number | null>(null);
 	let portion = $state<Portion | null>(null);
-	let scanning = $state(false);
+	// svelte-ignore state_referenced_locally
+	let scanning = $state(scan);
 	let recording = $state(false);
 	let busy = $state(false);
 	let error = $state('');
@@ -120,6 +121,10 @@
 			busy = false;
 		}
 	}
+	const stopScan = () => {
+		scanning = false;
+		if (scan) onClose();
+	};
 	const modal = (d: HTMLDialogElement) => d.showModal();
 </script>
 
@@ -185,7 +190,7 @@
 {/snippet}
 
 {#if scanning}
-	<dialog class="scan" {@attach modal} oncancel={() => (scanning = false)}><BarcodeScanner {onScan} onClose={() => (scanning = false)} /></dialog>
+	<dialog class="scan" {@attach modal} oncancel={stopScan}><BarcodeScanner {onScan} onClose={stopScan} /></dialog>
 {/if}
 
 <style>
@@ -203,5 +208,5 @@
 	.picked { display: flex; flex-direction: column; gap: 0.8rem; }
 	.big { margin: 0; font-size: 1.2rem; }
 	.sums { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; margin: 0; font-size: 0.95rem; }
-	.scan { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; }
+	.scan { width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: #050b0b; }
 </style>
