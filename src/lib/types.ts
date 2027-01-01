@@ -16,6 +16,8 @@ export interface FoodEstimate {
 	confidence?: 'high' | 'medium' | 'low';
 	/** składniki szczegółowe dla całej porcji (quantity) */
 	nutrients?: Nutrients;
+	/** skąd produkt: 'usda' (fdc_id) albo 'off' (kod kreskowy) */
+	ref?: { source: 'usda' | 'off'; id: string };
 }
 
 export interface FoodItem {

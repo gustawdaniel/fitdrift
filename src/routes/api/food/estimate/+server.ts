@@ -1,20 +1,13 @@
 import { json } from '@sveltejs/kit';
 import { estimateFood, withNutrients, NoFoodError, type FoodImage } from '../../../../lib/server/gemini';
+import { sniffMime } from '../../../../lib/server/media';
 import { uploadPhoto } from '../../../../lib/server/s3';
 import { log } from '../../../../lib/server/log';
-import { countActivePendingMeals, enqueueMeal, localDate } from '../../../../lib/server/db';
+import { countActivePendingMeals, enqueueMeal, isDate, localDate, localTime, pendingByClientKey } from '../../../../lib/server/db';
+import { requestKey } from '../../../../lib/server/idempotency';
+import { withPreferences } from '../../../../lib/server/preferences';
 import { QuotaError, refundAiQuota, takeAiQuota } from '../../../../lib/server/aiQuota';
 
-/** Rozpoznaje format wyłącznie po sygnaturze binarnej (magic bytes) — nie ufa deklaracji MIME klienta. */
-function sniffMime(b64: string): string | null {
-	if (b64.startsWith('/9j/')) return 'image/jpeg';
-	if (b64.startsWith('iVBORw0KGgo')) return 'image/png';
-	const head = Buffer.from(b64.slice(0, 32), 'base64').toString('latin1');
-	if (head.slice(0, 4) === 'RIFF' && head.slice(8, 12) === 'WEBP') return 'image/webp';
-	// HEIC/HEIF: bajty 4-11 = "ftypheic" / "ftypmif1" itd.
-	if (head.slice(4, 8) === 'ftyp' && /^(heic|heix|hevc|hevx|mif1|msf1)/.test(head.slice(8, 12))) return 'image/heic';
-	return null;
-}
 const MAX_IMAGE_BASE64 = 8 * 1024 * 1024;
 const MAX_TEXT_LEN = 1000;
 const MAX_ACTIVE_PENDING = 5;
@@ -23,8 +16,10 @@ export async function POST({ request, locals }) {
 	let text: unknown;
 	let image: unknown;
 	let autoAccept = false;
+	let date: unknown;
+	let time: unknown;
 	try {
-		({ text, image, auto_accept: autoAccept } = await request.json());
+		({ text, image, auto_accept: autoAccept, date, time } = await request.json());
 	} catch (err) {
 		log('warn', 'estimate_bad_json', { source: 'estimate', status: 400, length: request.headers.get('content-length'), error: err });
 		return json({ error: 'Nieprawidłowy JSON.' }, { status: 400 });
@@ -62,6 +57,10 @@ export async function POST({ request, locals }) {
 
 	if (!locals.user) return json({ error: 'Zaloguj się.' }, { status: 401 });
 	const uid = locals.user.id;
+	// telefon ponawia wysłanie, gdy nie doczekał się odpowiedzi — ten sam klucz to ten sam posiłek
+	const key = requestKey(request);
+	const known = autoAccept === true && key ? pendingByClientKey(uid, key) : null;
+	if (known != null) return json({ queued: true, pending_id: known }, { status: 202 });
 	if (autoAccept === true && countActivePendingMeals(uid) >= MAX_ACTIVE_PENDING) {
 		return json({ error: 'Masz już kilka posiłków w kolejce — poczekaj chwilę aż się przeliczą.' }, { status: 429 });
 	}
@@ -76,7 +75,13 @@ export async function POST({ request, locals }) {
 	// Auto-akcept: przyjmujemy posiłek od razu i przetwarzamy w tle (patrz mealQueue.ts).
 	// Użytkownik nie czeka ~40 s na 3.8-flash — dostaje 202 i wpis pojawi się sam.
 	if (autoAccept === true) {
-		const id = enqueueMeal(uid, { date: localDate(), text: t, image: img ?? null });
+		const id = enqueueMeal(uid, {
+			date: isDate(date) && date <= localDate() ? date : localDate(),
+			text: t,
+			image: img ?? null,
+			eaten_time: typeof time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : !isDate(date) || date === localDate() ? localTime() : null,
+			client_key: key
+		});
 		log('info', 'estimate_queued', { source: 'estimate', pending_id: id, has_image: !!img, text_len: t.length });
 		return json({ queued: true, pending_id: id }, { status: 202 });
 	}
@@ -84,7 +89,7 @@ export async function POST({ request, locals }) {
 	try {
 		// Zdjęcie użytkownika trafia na S3 (tak jak te z importu Lose It).
 		let photoKey: string | null = null;
-		if (img) {
+		if (img && !img.mimeType.startsWith('audio/')) {
 			try {
 				photoKey = await uploadPhoto(Buffer.from(img.data, 'base64'), img.mimeType, uid);
 			} catch (err) {
@@ -94,7 +99,7 @@ export async function POST({ request, locals }) {
 				});
 			}
 		}
-		const food = await withNutrients(await estimateFood(t, img));
+		const food = await withNutrients(withPreferences(uid, await estimateFood(t, img)));
 		return json({ food, photo_key: photoKey });
 	} catch (err) {
 		if (!(err instanceof NoFoodError)) refundAiQuota(uid);

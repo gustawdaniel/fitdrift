@@ -23,6 +23,8 @@ const TEXT_PROMPT = `Oszacuj wartości odżywcze posiłku opisanego przez użytk
 
 const PHOTO_PROMPT = `Na zdjęciu jest posiłek. Rozpoznaj wszystko, co jest na talerzu/w naczyniu. Wielkość porcji oszacuj z kontekstu: średnica talerza ~26 cm, łyżka ~15 cm, widelec ~19 cm, szklanka ~250 ml; porównaj objętość jedzenia z tymi przedmiotami.\n${RULES}`;
 
+const AUDIO_PROMPT = `Użytkownik mówi na nagraniu, co zjadł (po polsku lub angielsku). Oszacuj wartości odżywcze tego, co wymienił. Gdy ilość nie pada, przyjmij typową porcję. Nie dodawaj niczego, czego nie powiedział.\n${RULES}`;
+
 const ITEM = {
 	type: 'OBJECT',
 	properties: {
@@ -52,6 +54,7 @@ const SCHEMA = {
 	required: ['dish', 'items', 'confidence']
 };
 
+/** Zdjęcie albo nagranie głosu (audio/wav). */
 export interface FoodImage {
 	data: string; // base64 bez prefiksu data:
 	mimeType: string;
@@ -77,7 +80,7 @@ interface GeminiResponse {
 }
 
 /** generateContent z timeoutem i jednym retry na błąd przejściowy (429/5xx/timeout). */
-async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
+export async function postGemini(body: unknown, ctx: Record<string, unknown>, model = GEMINI_MODEL): Promise<GeminiResponse> {
 	const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
 	for (let attempt = 1; ; attempt++) {
 		const start = performance.now();
@@ -129,10 +132,12 @@ export class NoFoodError extends Error {}
 export async function estimateFood(text: string, image?: FoodImage): Promise<FoodEstimate> {
 	if (!GEMINI_API_KEY) throw new Error('Brak GEMINI_API_KEY w .env');
 
+	const isAudio = !!image?.mimeType.startsWith('audio/');
+	const MEDIA_PROMPT = isAudio ? AUDIO_PROMPT : PHOTO_PROMPT;
 	const parts: Array<Record<string, unknown>> = image
 		? [
 				{ inline_data: { mime_type: image.mimeType, data: image.data } },
-				{ text: text ? `${PHOTO_PROMPT}\n\nDopisek użytkownika (ma pierwszeństwo przed tym, co widać): ${text}` : PHOTO_PROMPT }
+				{ text: text ? `${MEDIA_PROMPT}\n\nDopisek użytkownika (ma pierwszeństwo): ${text}` : MEDIA_PROMPT }
 			]
 		: [{ text: `${TEXT_PROMPT}\n\nOpis: ${text}` }];
 	const generationConfig: Record<string, unknown> = {
@@ -147,7 +152,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 		generationConfig
 	};
 
-	const mode = image ? 'photo' : 'text';
+	const mode = isAudio ? 'voice' : image ? 'photo' : 'text';
 	const ctx = {
 		source: 'gemini',
 		mode,
@@ -195,7 +200,7 @@ export async function estimateFood(text: string, image?: FoodImage): Promise<Foo
 
 	if (items.length === 0) {
 		log('warn', 'gemini_no_items', { ...ctx, ms: ms(), raw: raw.slice(0, 500) });
-		throw new NoFoodError(image ? 'Nie rozpoznano jedzenia na zdjęciu — spróbuj z bliska albo dopisz opis' : 'Nie udało się oszacować posiłku');
+		throw new NoFoodError(isAudio ? 'Nie usłyszano nazwy jedzenia — nagraj jeszcze raz albo wpisz opis' : image ? 'Nie rozpoznano jedzenia na zdjęciu — spróbuj z bliska albo dopisz opis' : 'Nie udało się oszacować posiłku');
 	}
 
 	const sum = (k: keyof Omit<FoodItem, 'name'>) => Math.round(items.reduce((s, it) => s + it[k], 0) * 10) / 10;

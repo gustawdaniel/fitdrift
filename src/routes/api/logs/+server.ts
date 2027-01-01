@@ -1,5 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { pickNutrients } from '../../../lib/nutrients';
+import { readItem } from '../../../lib/meal';
+import { once, requestKey } from '../../../lib/server/idempotency';
 import { deleteFoodLog, insertFoodLog, isDate, localDate, rescaleFoodLog, setEatenTime, type FoodLogMeta } from '../../../lib/server/db';
 import { isUserPhotoKey } from '../../../lib/server/s3';
 
@@ -40,20 +42,7 @@ function sanitizeMeta(raw: unknown, userId: number): FoodLogMeta | null {
 	if (Array.isArray(m.items)) {
 		const items = m.items
 			.slice(0, 50)
-			.map((rawItem) => {
-				if (!rawItem || typeof rawItem !== 'object' || Array.isArray(rawItem)) return null;
-				const it = rawItem as Record<string, unknown>;
-				const name = typeof it.name === 'string' ? it.name.trim().slice(0, 150) : '';
-				if (!name) return null;
-				return {
-					name,
-					grams: boundedNum(it.grams, 0, 100000) ?? 0,
-					calories: boundedNum(it.calories, 0, 50000) ?? 0,
-					protein_g: boundedNum(it.protein_g, 0, 10000) ?? 0,
-					fat_g: boundedNum(it.fat_g, 0, 10000) ?? 0,
-					carbs_g: boundedNum(it.carbs_g, 0, 10000) ?? 0
-				};
-			})
+			.map(readItem)
 			.filter((it): it is NonNullable<typeof it> => it !== null);
 		if (items.length) out.items = items;
 	}
@@ -77,7 +66,7 @@ export async function POST({ request, locals }) {
 
 	const uid = locals.user!.id;
 	try {
-		const result = insertFoodLog(
+		const result = once(uid, requestKey(request), () => insertFoodLog(
 			uid,
 			{
 				name,
@@ -92,7 +81,7 @@ export async function POST({ request, locals }) {
 				nutrients: pickNutrients(body.nutrients)
 			},
 			isDate(body.date) ? body.date : localDate()
-		);
+		));
 		return json(result, { status: 201 });
 	} catch (err) {
 		return json(

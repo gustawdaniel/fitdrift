@@ -1,6 +1,8 @@
-import { estimateFood, withNutrients } from './gemini';
-import { insertFoodLog, claimPendingMeal, finishPendingMeal, failPendingMeal, requeueStale, prunePendingMeals } from './db';
+import { estimateFood, NoFoodError, withNutrients } from './gemini';
+import { db, getSettings, insertFoodLog, claimPendingMeal, finishPendingMeal, failPendingMeal, requeueStale, prunePendingMeals } from './db';
 import { uploadPhoto } from './s3';
+import { needsReview } from './review';
+import { withPreferences } from './preferences';
 import { log } from './log';
 
 /**
@@ -24,39 +26,53 @@ async function processOne(): Promise<boolean> {
 	const startedAt = Date.now();
 	try {
 		const image = job.image_b64 && job.mime ? { data: job.image_b64, mimeType: job.mime } : undefined;
+		const isPhoto = !!image && !image.mimeType.startsWith('audio/');
 		let photoKey: string | null = null;
-		if (image) {
+		if (image && isPhoto) {
 			try {
 				photoKey = await uploadPhoto(Buffer.from(image.data, 'base64'), image.mimeType, job.user_id);
 			} catch (err) {
 				log('warn', 's3_upload_failed', { source: 'queue', pending_id: job.id, error: err instanceof Error ? err.message : String(err) });
 			}
 		}
-		const food = await withNutrients(await estimateFood(job.text ?? '', image));
-		const { id } = insertFoodLog(
-			job.user_id,
-			{
-				name: food.name,
-				meal: null,
-				quantity: food.quantity,
-				units: food.unit,
-				calories: food.calories,
-				protein: food.protein_g,
-				fat: food.fat_g,
-				carbs: food.carbs_g,
-				meta: {
-					source: 'photo',
-					auto: true,
-					items: food.items,
-					note: food.note,
-					confidence: food.confidence,
-					photo_key: photoKey ?? undefined
+		const food = await withNutrients(withPreferences(job.user_id, await estimateFood(job.text ?? '', image)));
+		// wpis i zamknięcie pozycji w jednej transakcji: restart pomiędzy nimi nie zapisze posiłku drugi raz
+		const d = db();
+		let id: number;
+		d.exec('BEGIN IMMEDIATE');
+		try {
+			id = insertFoodLog(
+				job.user_id,
+				{
+					name: food.name,
+					meal: null,
+					quantity: food.quantity,
+					units: food.unit,
+					calories: food.calories,
+					protein: food.protein_g,
+					fat: food.fat_g,
+					carbs: food.carbs_g,
+					meta: {
+						source: isPhoto ? 'photo' : 'text',
+						auto: true,
+						items: food.items,
+						note: food.note,
+						confidence: food.confidence,
+						photo_key: photoKey ?? undefined,
+						review: needsReview(getSettings(job.user_id).review, food.confidence) || undefined
+					},
+					nutrients: food.nutrients,
+					// pozycje sprzed kolumny eaten_time: jak dotąd, godzina zapisu
+					eaten_time: job.eaten_time ?? undefined
 				},
-				nutrients: food.nutrients
-			},
-			job.date
-		);
-		finishPendingMeal(job.id, id);
+				job.date
+			).id;
+			finishPendingMeal(job.id, id);
+			d.exec('COMMIT');
+		} catch (err) {
+			d.exec('ROLLBACK');
+			throw err;
+		}
 		log('info', 'auto_meal_saved', {
 			source: 'queue',
 			pending_id: job.id,
@@ -67,7 +83,7 @@ async function processOne(): Promise<boolean> {
 		});
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
-		failPendingMeal(job.id, job.attempts, message);
+		failPendingMeal(job.id, job.attempts, message, err instanceof NoFoodError);
 		log('error', 'auto_meal_failed', { source: 'queue', pending_id: job.id, attempt: job.attempts + 1, ms: Date.now() - startedAt, error: message });
 	}
 	return true;

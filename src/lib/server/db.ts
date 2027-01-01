@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite';
-import { NUTRIENT_KEYS, type Nutrients } from '../nutrients';
+import { NUTRIENT_KEYS, scaleNutrients, type Nutrients } from '../nutrients';
+import type { MealItem } from '../meal';
+import type { FoodItem } from '../types';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 
@@ -62,6 +64,31 @@ export function db(): DatabaseSync {
 			created_at TEXT NOT NULL,
 			updated_at TEXT NOT NULL
 		)`);
+		// godzina zjedzenia (nie przetworzenia) i klucz z telefonu: ponowione wysłanie nie tworzy drugiego wpisu
+		const pm = (_db.prepare('PRAGMA table_info(pending_meals)').all() as { name: string }[]).map((c) => c.name);
+		for (const c of ['eaten_time', 'client_key', 'next_at']) if (!pm.includes(c)) _db.exec(`ALTER TABLE pending_meals ADD COLUMN ${c} TEXT`);
+		_db.exec('CREATE UNIQUE INDEX IF NOT EXISTS pending_meals_client ON pending_meals (user_id, client_key) WHERE client_key IS NOT NULL');
+		// kiedy wpis powstał — osobno od godziny zjedzenia
+		if (!cols2.some((c) => c.name === 'logged_at')) _db.exec('ALTER TABLE food_logs ADD COLUMN logged_at TEXT');
+		// historia zmian wpisu (cofanie), klucze powtórzeń i zapamiętane produkty — meals.ts, preferences.ts
+		_db.exec(`CREATE TABLE IF NOT EXISTS meal_revisions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL, log_id INTEGER NOT NULL,
+			actor TEXT NOT NULL, ops TEXT NOT NULL,
+			before TEXT NOT NULL, after_tag TEXT NOT NULL,
+			undone INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL
+		)`);
+		_db.exec('CREATE INDEX IF NOT EXISTS meal_revisions_log ON meal_revisions (log_id, id)');
+		_db.exec(`CREATE TABLE IF NOT EXISTS idempotency_keys (
+			user_id INTEGER NOT NULL, key TEXT NOT NULL, response TEXT NOT NULL, created_at TEXT NOT NULL,
+			PRIMARY KEY (user_id, key)
+		)`);
+		_db.exec(`CREATE TABLE IF NOT EXISTS food_preferences (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			user_id INTEGER NOT NULL, key TEXT NOT NULL, phrase TEXT NOT NULL, product TEXT NOT NULL,
+			uses INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+			UNIQUE (user_id, key)
+		)`);
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_status ON pending_meals (status, id)');
 		_db.exec('CREATE INDEX IF NOT EXISTS pending_meals_user ON pending_meals (user_id, id DESC)');
 	}
@@ -81,19 +108,28 @@ export interface PendingMeal {
 	error: string | null;
 	created_at: string;
 	updated_at: string;
+	eaten_time: string | null;
+	client_key: string | null;
+	next_at: string | null;
+}
+
+/** Pozycja przyjęta wcześniej z tym samym kluczem z telefonu. */
+export function pendingByClientKey(userId: number, key: string): number | null {
+	const row = db().prepare('SELECT id FROM pending_meals WHERE user_id = ? AND client_key = ?').get(userId, key) as { id: number } | undefined;
+	return row?.id ?? null;
 }
 
 export function enqueueMeal(
 	userId: number,
-	e: { date: string; text: string; image: { data: string; mimeType: string } | null }
+	e: { date: string; text: string; image: { data: string; mimeType: string } | null; eaten_time?: string | null; client_key?: string | null }
 ): number {
 	const now = new Date().toISOString();
 	const info = db()
 		.prepare(
-			`INSERT INTO pending_meals (user_id, date, text, image_b64, mime, status, attempts, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'queued', 0, ?, ?)`
+			`INSERT INTO pending_meals (user_id, date, text, image_b64, mime, status, attempts, created_at, updated_at, eaten_time, client_key)
+       VALUES (?, ?, ?, ?, ?, 'queued', 0, ?, ?, ?, ?)`
 		)
-		.run(userId, e.date, e.text, e.image?.data ?? null, e.image?.mimeType ?? null, now, now);
+		.run(userId, e.date, e.text, e.image?.data ?? null, e.image?.mimeType ?? null, now, now, e.eaten_time ?? null, e.client_key ?? null);
 	return Number(info.lastInsertRowid);
 }
 
@@ -109,13 +145,13 @@ export function countActivePendingMeals(userId: number): number {
 export function pendingMeals(userId: number, limit = 10) {
 	return db()
 		.prepare(
-			`SELECT id, status, attempts, log_id, error, created_at, updated_at, date,
+			`SELECT id, status, attempts, log_id, error, created_at, updated_at, date, eaten_time, client_key, mime,
               substr(COALESCE(text, ''), 1, 80) AS text
        FROM pending_meals WHERE user_id = ?
        ORDER BY id DESC LIMIT ?`
 		)
 		.all(userId, limit) as unknown as Array<
-		Pick<PendingMeal, 'id' | 'status' | 'attempts' | 'log_id' | 'error' | 'created_at' | 'updated_at' | 'date'> & {
+		Pick<PendingMeal, 'id' | 'status' | 'attempts' | 'log_id' | 'error' | 'created_at' | 'updated_at' | 'date' | 'eaten_time' | 'client_key' | 'mime'> & {
 			text: string;
 		}
 	>;
@@ -126,7 +162,9 @@ export function claimPendingMeal(): PendingMeal | null {
 	const d = db();
 	d.exec('BEGIN IMMEDIATE');
 	try {
-		const row = d.prepare(`SELECT * FROM pending_meals WHERE status = 'queued' ORDER BY id ASC LIMIT 1`).get() as
+		const row = d
+			.prepare(`SELECT * FROM pending_meals WHERE status = 'queued' AND (next_at IS NULL OR next_at <= ?) ORDER BY id ASC LIMIT 1`)
+			.get(new Date().toISOString()) as
 			| unknown
 			| undefined;
 		const claimed = row as PendingMeal | undefined;
@@ -154,12 +192,35 @@ export function finishPendingMeal(id: number, logId: number): void {
 		.run(logId, new Date().toISOString(), id);
 }
 
-/** Błąd: przy pierwszej próbie wraca do kolejki, przy drugiej zostaje jako 'error'. */
-export function failPendingMeal(id: number, attempts: number, message: string): void {
-	const next = attempts + 1 >= 2 ? 'error' : 'queued';
+/** Przerwy przed kolejnymi próbami; po ostatniej pozycja zostaje jako 'error' i można ją ponowić ręcznie. */
+const RETRY_DELAYS_S = [5, 60, 300, 1800];
+
+/** Błąd przejściowy wraca do kolejki z coraz dłuższą przerwą; `final` (np. brak jedzenia na zdjęciu) — od razu 'error'. */
+export function failPendingMeal(id: number, attempts: number, message: string, final = false): void {
+	const wait = final ? undefined : RETRY_DELAYS_S[attempts];
+	const now = Date.now();
 	db()
-		.prepare(`UPDATE pending_meals SET status = ?, attempts = ?, error = ?, updated_at = ? WHERE id = ?`)
-		.run(next, attempts + 1, message.slice(0, 500), new Date().toISOString(), id);
+		.prepare(`UPDATE pending_meals SET status = ?, attempts = ?, error = ?, updated_at = ?, next_at = ? WHERE id = ?`)
+		.run(
+			wait == null ? 'error' : 'queued',
+			attempts + 1,
+			message.slice(0, 500),
+			new Date(now).toISOString(),
+			wait == null ? null : new Date(now + wait * 1000).toISOString(),
+			id
+		);
+}
+
+/** Ponawia pozycję z błędem, opcjonalnie z dopisanym opisem. */
+export function retryPendingMeal(userId: number, id: number, text?: string): boolean {
+	return (
+		db()
+			.prepare(
+				`UPDATE pending_meals SET status = 'queued', attempts = 0, next_at = NULL, error = NULL, text = COALESCE(?, text), updated_at = ?
+         WHERE id = ? AND user_id = ? AND status = 'error'`
+			)
+			.run(text ?? null, new Date().toISOString(), id, userId).changes > 0
+	);
 }
 
 export function pendingMealById(id: number): PendingMeal | null {
@@ -184,6 +245,7 @@ export function requeueStale(): number {
 export function prunePendingMeals(days = 7): void {
 	const cut = new Date(Date.now() - days * 86_400_000).toISOString();
 	db().prepare(`DELETE FROM pending_meals WHERE status IN ('done', 'error') AND updated_at < ?`).run(cut);
+	db().prepare('DELETE FROM idempotency_keys WHERE created_at < ?').run(new Date(Date.now() - 30 * 86_400_000).toISOString());
 }
 
 /**
@@ -271,7 +333,7 @@ export function deleteUserData(userId: number): void {
 	const d = db();
 	d.exec('BEGIN');
 	try {
-		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals']) {
+		for (const t of ['food_logs', 'weights', 'settings', 'sessions', 'api_tokens', 'ai_usage', 'pending_meals', 'meal_revisions', 'idempotency_keys', 'food_preferences']) {
 			d.prepare(`DELETE FROM ${t} WHERE user_id = ?`).run(userId);
 		}
 		d.prepare('DELETE FROM users WHERE id = ?').run(userId);
@@ -313,7 +375,8 @@ export interface NewFoodLog {
 
 export interface FoodLogMeta {
 	source?: 'text' | 'photo' | 'barcode' | 'search' | 'manual' | 'mcp';
-	items?: { name: string; grams: number; calories: number; protein_g: number; fat_g: number; carbs_g: number }[];
+	/** składniki; pola poza podstawowymi opisuje MealItem w meal.ts */
+	items?: (FoodItem & Partial<MealItem>)[];
 	note?: string | null;
 	confidence?: string;
 	/** klucz zdjęcia na S3 (np. fitdrift/food-photos/upload-...jpg) */
@@ -323,6 +386,10 @@ export interface FoodLogMeta {
 	brand?: string | null;
 	/** wpis przyjęty „w tle” (auto-akcept ze zdjęcia) — bez potwierdzenia przez użytkownika */
 	auto?: boolean;
+	/** niepewny szacunek czeka na spojrzenie użytkownika (i tak liczy się do dnia) */
+	review?: boolean;
+	/** użytkownik potwierdził cały wpis */
+	verified?: boolean;
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -426,9 +493,9 @@ export function hourlyMacros(userId: number, to: string, days: number) {
 export function insertFoodLog(userId: number, e: NewFoodLog, date = localDate()): { id: number; date: string } {
 	const info = db()
 		.prepare(
-			`INSERT INTO food_logs (user_id, date, name, meal, quantity, units, calories, protein, fat, carbs, deleted, meta, eaten_time,
+			`INSERT INTO food_logs (user_id, date, name, meal, quantity, units, calories, protein, fat, carbs, deleted, meta, eaten_time, logged_at,
          ${NUTRIENT_KEYS.join(', ')})
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ${NUTRIENT_KEYS.map(() => '?').join(', ')})`
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ${NUTRIENT_KEYS.map(() => '?').join(', ')})`
 		)
 		.run(
 			userId,
@@ -444,6 +511,7 @@ export function insertFoodLog(userId: number, e: NewFoodLog, date = localDate())
 			e.meta ? JSON.stringify(e.meta) : null,
 			// wpis „na teraz” dostaje bieżącą godzinę; dopisany wstecz do innego dnia — nieznaną
 			e.eaten_time !== undefined ? e.eaten_time : date === localDate() ? localTime() : null,
+			new Date().toISOString(),
 			...NUTRIENT_KEYS.map((k) => e.nutrients?.[k] ?? null)
 		);
 	return { id: Number(info.lastInsertRowid), date };
@@ -473,7 +541,8 @@ export function rescaleFoodLog(userId: number, id: number, quantity: number): bo
 			calories: r1(it.calories * k),
 			protein_g: r1(it.protein_g * k),
 			fat_g: r1(it.fat_g * k),
-			carbs_g: r1(it.carbs_g * k)
+			carbs_g: r1(it.carbs_g * k),
+			...(it.nutrients ? { nutrients: scaleNutrients(it.nutrients, k) } : {})
 		}));
 	}
 	const units = meta?.portion ? `${meta.portion.label} (${Math.round(quantity * meta.portion.grams)} g)` : row.units;
@@ -530,9 +599,18 @@ export interface Settings {
 	height_cm: number;
 	/** Motyw kolorystyczny interfejsu. */
 	theme: Theme;
+	/** Język nowych widoków. */
+	lang: Lang;
+	/** Które szacunki zapisane w tle oznaczać do sprawdzenia. */
+	review: ReviewLevel;
 }
 
-export const THEMES = ['default', 'pink'] as const;
+export const LANGS = ['pl', 'en'] as const;
+export type Lang = (typeof LANGS)[number];
+/** never = przyjmuj wszystko, low = tylko niepewne, medium = niepewne i średnie, always = każdy */
+export const REVIEW_LEVELS = ['never', 'low', 'medium', 'always'] as const;
+export type ReviewLevel = (typeof REVIEW_LEVELS)[number];
+export const THEMES = ['default', 'pink', 'rhoe'] as const;
 export type Theme = (typeof THEMES)[number];
 
 const NUMERIC_KEYS = ['budget_kcal', 'protein_min_g', 'carbs_max_g', 'fat_max_g', 'goal_weight', 'height_cm'] as const;
@@ -554,7 +632,9 @@ export function getSettings(userId: number): Settings {
 		sex: m.get('sex') === 'female' ? 'female' : 'male',
 		birth_date: m.get('birth_date') ?? null,
 		height_cm: num(m.get('height_cm')) ?? 175,
-		theme: (THEMES as readonly string[]).includes(m.get('theme') ?? '') ? (m.get('theme') as Theme) : 'default'
+		theme: (THEMES as readonly string[]).includes(m.get('theme') ?? '') ? (m.get('theme') as Theme) : 'default',
+		lang: m.get('lang') === 'en' ? 'en' : 'pl',
+		review: (REVIEW_LEVELS as readonly string[]).includes(m.get('review') ?? '') ? (m.get('review') as ReviewLevel) : 'low'
 	};
 }
 

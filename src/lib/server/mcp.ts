@@ -23,6 +23,11 @@ import { basicFoodToResult, searchBasicFoods } from './fdc';
 import { estimateFood } from './gemini';
 import { QuotaError, takeAiQuota } from './aiQuota';
 import { insights } from './insights';
+import { canUndo, getEntry, MealConflict, MealNotFound, patchMeal, undoMeal } from './meals';
+import { once, remembered } from './idempotency';
+import { NoCorrectionError, readCorrection } from './corrections';
+import { listPreferences } from './preferences';
+import { entryState, MealPatchError, toMeal } from '../meal';
 import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import { log } from './log';
 import { searchProducts, toFood } from './off';
@@ -161,6 +166,31 @@ function day(uid: number, d: string) {
 	};
 }
 
+function describeMeal(uid: number, id: number) {
+	const e = getEntry(uid, id);
+	return {
+		id,
+		name: e.name,
+		date: e.date,
+		time: e.eaten_time,
+		state: entryState(e),
+		totals: { kcal: e.calories, protein_g: e.protein, carbs_g: e.carbs, fat_g: e.fat },
+		items: toMeal(e).items.map((it) => ({ id: it.id, name: it.name, brand: it.brand, grams: it.grams || null, kcal: it.calories, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, source: it.source, verified: !!it.verified })),
+		can_undo: canUndo(uid, e),
+		remembered: listPreferences(uid).map((p) => ({ id: p.id, name: p.phrase, product: p.product.name }))
+	};
+}
+
+/** Błędy poprawek są dla agenta czytelnym komunikatem, nie awarią serwera. */
+function mealErrors<T>(f: () => T): T {
+	try {
+		return f();
+	} catch (err) {
+		if (err instanceof MealConflict || err instanceof MealNotFound || err instanceof MealPatchError || err instanceof NoCorrectionError) throw new ToolError(err.message);
+		throw err;
+	}
+}
+
 // ---- narzędzia ----
 
 interface Tool {
@@ -197,11 +227,16 @@ const TOOLS: Tool[] = [
 					properties: Object.fromEntries(NUTRIENTS.map((n) => [n.key, { type: 'number', description: `${n.label} (${n.unit})` }]))
 				},
 				date: DATE,
-				time: TIME
+				time: TIME,
+				request_id: { type: 'string', description: 'Opcjonalny unikalny klucz. Ponowienie z tym samym kluczem nie doda posiłku drugi raz.' }
 			},
 			required: ['name']
 		},
 		async run(uid, a) {
+			const requestId = str(a, 'request_id', false, 80);
+			const key = requestId ? `mcp-${requestId}` : null;
+			const repeated = remembered<{ added: Json; date: string }>(uid, key);
+			if (repeated) return { added: repeated.added, day: day(uid, repeated.date) };
 			const name = str(a, 'name', true, 300)!;
 			let quantity = num(a, 'quantity', { min: 0.01, max: 10000 });
 			let unit = str(a, 'unit', false, 40) ?? 'g';
@@ -229,7 +264,8 @@ const TOOLS: Tool[] = [
 					unit = est.unit || 'g';
 				}
 			}
-			const { id } = insertFoodLog(
+			const added = once(uid, key, () => {
+				const { id } = insertFoodLog(
 				uid,
 				{
 					name,
@@ -246,7 +282,9 @@ const TOOLS: Tool[] = [
 				},
 				d
 			);
-			return { added: { id, name, date: d, quantity, unit, kcal: calories, protein_g: protein, carbs_g: carbs, fat_g: fat, estimated }, day: day(uid, d) };
+				return { added: { id, name, date: d, quantity, unit, kcal: calories, protein_g: protein, carbs_g: carbs, fat_g: fat, estimated }, date: d };
+			}).added;
+			return { added, day: day(uid, d) };
 		}
 	},
 	{
@@ -352,6 +390,62 @@ const TOOLS: Tool[] = [
 			if (t !== undefined && !setEatenTime(uid, id, t)) throw new ToolError('Nie znaleziono wpisu.');
 			const row = db().prepare('SELECT date FROM food_logs WHERE id = ? AND user_id = ?').get(id, uid) as { date: string };
 			return day(uid, row.date);
+		}
+	},
+	{
+		name: 'get_meal',
+		title: 'Składniki posiłku',
+		description: 'Składniki jednego wpisu (id, nazwa, gramy, kcal i makro, źródło danych, czy potwierdzone) oraz zapamiętane produkty użytkownika. Użyj przed correct_meal.',
+		inputSchema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			return mealErrors(() => describeMeal(uid, num(a, 'id', { min: 1, required: true })!));
+		}
+	},
+	{
+		name: 'correct_meal',
+		title: 'Popraw składniki',
+		description:
+			'Poprawia wybrane składniki wpisu; pozostałe zostają bez zmian, a sumy przeliczają się same. Podaj tylko to, co się zmienia. Id składników z get_meal. Ostatnią poprawkę cofa undo: true.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'integer', description: 'id wpisu' },
+				undo: { type: 'boolean', description: 'Cofnij ostatnią poprawkę tego wpisu' },
+				request_id: { type: 'string', description: 'Opcjonalny unikalny klucz: ponowienie nie zastosuje poprawki drugi raz' },
+				changes: {
+					type: 'array',
+					items: {
+						type: 'object',
+						properties: {
+							action: { type: 'string', enum: ['quantity', 'replace', 'remove', 'add', 'scale_meal'] },
+							item: { type: 'string', description: 'id składnika (quantity, replace, remove)' },
+							grams: { type: 'number' },
+							factor: { type: 'number', description: 'scale_meal: mnożnik całości' },
+							name: { type: 'string', description: 'replace, add' },
+							remembered: { type: 'integer', description: 'id zapamiętanego produktu zamiast name i wartości' },
+							kcal_100g: { type: 'number' },
+							protein_100g: { type: 'number' },
+							fat_100g: { type: 'number' },
+							carbs_100g: { type: 'number' }
+						},
+						required: ['action']
+					}
+				}
+			},
+			required: ['id']
+		},
+		run(uid, a) {
+			const id = num(a, 'id', { min: 1, required: true })!;
+			const requestId = str(a, 'request_id', false, 80);
+			return mealErrors(() => {
+				const diff = once(uid, requestId ? `mcp-${requestId}` : null, () => {
+					if (a.undo === true) return undoMeal(uid, id).diff;
+					const entry = getEntry(uid, id);
+					return patchMeal(uid, id, readCorrection({ changes: a.changes }, toMeal(entry), listPreferences(uid)), { tag: entry.tag, actor: 'mcp' }).diff;
+				});
+				return { ...diff, meal: describeMeal(uid, id) };
+			});
 		}
 	},
 	{
