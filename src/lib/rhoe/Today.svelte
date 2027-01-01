@@ -1,8 +1,6 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import Camera from '@lucide/svelte/icons/camera';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import Logo from '../components/LogoIcon.svelte';
 	import type { FoodLog } from '../types';
 	import { energyError } from '../uncertainty';
 	import { shrinkPhoto } from './capture';
@@ -18,7 +16,6 @@
 
 	interface Data {
 		today: string;
-		day: string;
 		entries: FoodLog[];
 		settings: { budget_kcal: number; protein_min_g: number | null; carbs_max_g: number | null; fat_max_g: number | null };
 	}
@@ -41,15 +38,10 @@
 		{ key: 'fat', value: sum('fat'), target: data.settings.fat_max_g }
 	] as const);
 
-	function move(n: number) {
-		const [y, m, d] = data.day.split('-').map(Number);
-		const to = new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
-		void goto(to >= data.today ? '/' : `/?d=${to}`, { reset: false });
-	}
 	async function send(image: Media | null) {
 		const note = typed;
-		const date = data.day;
-		const kept = await queue.add({ text: note, image, date, time: date === data.today ? clock() : null });
+		const date = data.today;
+		const kept = await queue.add({ text: note, image, date, time: clock() });
 		text = '';
 		if (!kept) queue.say({ text: ui().t.storageFull, bad: true });
 	}
@@ -64,11 +56,8 @@
 </script>
 
 <main>
-	<h1 class="rh-sr">FitDrift, {ui().day(data.day, data.today)}</h1>
-	<header class="rh-pane strip rh-bar days">
-		<button class="rh-btn bare square" onclick={() => move(-1)} aria-label={ui().t.prevDay}><ChevronLeft size={20} /></button>
-		<button class="rh-btn bare" onclick={() => goto('/', { reset: false })} disabled={data.day === data.today}>{ui().day(data.day, data.today)}</button>
-		<button class="rh-btn bare square" onclick={() => move(1)} disabled={data.day === data.today} aria-label={ui().t.nextDay}><ChevronRight size={20} /></button>
+	<header class="rh-pane strip rh-bar brand">
+		<h1><Logo size={22} strokeWidth={2} />FitDrift<span class="rh-sr">, {ui().t.today}</span></h1>
 	</header>
 	<div class="dial"><EnergyDial {kcal} {target} protein={macros[0].value} carbs={macros[1].value} fat={macros[2].value} error={energyError(data.entries)} absorbed={queue.absorbed} /></div>
 
@@ -100,10 +89,13 @@
 	<input bind:this={camera} type="file" accept="image/*" capture="environment" hidden onchange={onPhoto} />
 </main>
 
-{#if logging}<LogSheet day={data.day} today={data.today} onClose={() => (logging = false)} onCamera={() => camera.click()} />{/if}
+{#if logging}<LogSheet day={data.today} today={data.today} onClose={() => (logging = false)} onCamera={() => camera.click()} />{/if}
 {#if opened}<MealSheet entry={opened} today={data.today} onClose={() => (openId = null)} />{/if}
 
 <style>
+	.brand { justify-content: center; }
+	h1 { display: flex; align-items: center; justify-content: center; gap: 0.55rem; min-height: 48px; margin: 0; letter-spacing: 0.02em; }
+	h1 :global(svg) { color: var(--kcal); filter: drop-shadow(0 0 7px var(--kcal)); }
 	main { position: relative; display: flex; flex-direction: column; min-height: calc(100dvh - var(--tabbar-h) - 1.7rem - env(safe-area-inset-bottom)); margin: -1rem 0 -1.2rem; }
 	.dial { flex: 1 1 0; min-height: 270px; margin: 1.4rem 0; }
 	.panel { position: relative; z-index: 1; padding: 1.25rem 1.15rem 0.7rem; }

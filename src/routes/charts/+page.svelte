@@ -66,7 +66,7 @@
 
 	const targets = $derived({ kcal: data.settings.budget_kcal, protein: data.settings.protein_min_g, carbs: data.settings.carbs_max_g, fat: data.settings.fat_max_g });
 	const seriesFor = (key: Key) => data.series.map((p) => ({ date: p.date, value: p[key], entries: p.entries }));
-	const openDay = (date: string) => goto(date === data.today ? '/' : `/?d=${date}`);
+	const openDay = (date: string) => goto(date === data.today ? '/' : data.theme === 'rhoe' ? `/diary/${date}` : `/?d=${date}`);
 	const fmt = (n: number | null) => (n == null ? '—' : Math.round(n).toLocaleString('pl-PL'));
 </script>
 

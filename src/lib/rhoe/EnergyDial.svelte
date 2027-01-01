@@ -9,7 +9,7 @@
 	 * Kolorowe części to zjedzona energia z białka, węgli i tłuszczu.
 	 * Podziałka, liczby i proste kolory są w SVG, więc wykres jest czytelny także bez WebGL.
 	 */
-	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka drga w jego środkowej 1/3; 0 = stoi */ error?: number; /** zamiast „zostało”, np. przy średniej; pusty = bez tego wiersza */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne */ small?: boolean } = $props();
+	let { kcal, target, protein, carbs, fat, absorbed, error = 0, caption, small = false }: { kcal: number; target: number; protein: number; carbs: number; fat: number; absorbed: number; /** typowy błąd sumy w kcal: pokazuje go łuk, a wskazówka na dużej tarczy drga w jego środkowej 1/3 */ error?: number; /** zamiast „zostało”, np. przy średniej; pusty = bez tego wiersza */ caption?: string; /** mała tarcza: bez liczb na skali, bo byłyby nieczytelne, i z nieruchomą wskazówką */ small?: boolean } = $props();
 	const ui = useUi();
 	let canvas: HTMLCanvasElement;
 	let dial = $state.raw<Dial | null>(null);
@@ -57,7 +57,7 @@
 			dial?.destroy();
 		};
 	});
-	$effect(() => dial?.set(slices, error / 3 / scale));
+	$effect(() => dial?.set(slices, small ? 0 : error / 3 / scale));
 	let seen = 0;
 	$effect(() => {
 		if (absorbed > seen) dial?.absorb();

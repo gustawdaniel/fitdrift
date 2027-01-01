@@ -1,3 +1,4 @@
+import { redirect } from '@sveltejs/kit';
 import { db, getSettings, isDate, localDate, weightSeries } from '../lib/server/db';
 import type { FoodLog } from '../lib/types';
 import { NUTRIENT_KEYS } from '../lib/nutrients';
@@ -7,6 +8,9 @@ export function load({ url, locals }) {
 	const today = localDate();
 	const param = url.searchParams.get('d');
 	const day = isDate(param) && param <= today ? param : today;
+	const settings = getSettings(uid);
+	// motyw Rhoe ma tu tylko dziś, a inne dni w Dzienniku
+	if (settings.theme === 'rhoe' && day !== today) redirect(303, `/diary/${day}`);
 
 	const entries = db()
 		.prepare(
@@ -22,7 +26,7 @@ export function load({ url, locals }) {
 		today,
 		day,
 		entries,
-		settings: getSettings(uid),
+		settings,
 		dayWeight: weights.find((w) => w.date === day)?.weight ?? null,
 		lastWeight: weights.at(-1) ?? null
 	};
