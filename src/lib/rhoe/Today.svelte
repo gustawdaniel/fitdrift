@@ -111,7 +111,7 @@
 	.listening { flex: 1; color: var(--bad-text); }
 	/* mikrofon i aparat w jednej kolumnie, dokładnie pod sobą */
 	.ways { display: grid; grid-template-columns: minmax(0, 1fr) 60px; grid-auto-rows: 60px; gap: 0.75rem; align-items: stretch; }
-	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%); }
+	.ways > :global(.rh-btn) { width: 100%; height: 100%; background: #1d1d21; font-weight: 500; letter-spacing: 0.04em; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%); }
 	.ways > :global(.rh-btn.square) { background: #d10f24; }
 	.ways > :global(.rh-btn.rec) { background: #f0f0f0; color: #d10f24; }
 	.ways > :global(.rh-btn.main) { background: #f0f0f0; color: #0a0a0c; }
