@@ -19,6 +19,8 @@
 	import Palette from '@lucide/svelte/icons/palette';
 	import Heart from '@lucide/svelte/icons/heart';
 	import Salad from '@lucide/svelte/icons/salad';
+	import Orbit from '@lucide/svelte/icons/orbit';
+	import LoggingCard from '../../lib/components/LoggingCard.svelte';
 	import Trash from '@lucide/svelte/icons/trash';
 	import LegalFooter from '../../lib/components/LegalFooter.svelte';
 	import AgentCard from '../../lib/components/AgentCard.svelte';
@@ -40,7 +42,8 @@
 	// kolory podglądu = tokeny motywu (app.css); kolejność: akcent, białko, węgle, tłuszcz
 	const THEMES = [
 		{ key: 'default', label: 'Klasyczny', icon: Salad, bg: '#14171e', colors: ['#3b82f6', '#8f6cf2', '#1597b5', '#c98316'] },
-		{ key: 'pink', label: 'Róż', icon: Heart, bg: '#1b1220', colors: ['#fa26a0', '#a46bff', '#12a6b8', '#c98316'] }
+		{ key: 'pink', label: 'Róż', icon: Heart, bg: '#1b1220', colors: ['#fa26a0', '#a46bff', '#12a6b8', '#c98316'] },
+		{ key: 'rhoe', label: 'Rhoe', icon: Orbit, bg: '#05090c', colors: ['#36d6a0', '#4fd8f2', '#f6b24e', '#ab8cff'] }
 	] as const;
 	// nadpisywany od razu przy kliknięciu, potem wraca do wartości z serwera
 	let theme = $derived(data.settings.theme);
@@ -239,6 +242,8 @@
 		<button class="primary add" onclick={save} disabled={busy}><Check size={18} strokeWidth={2.5} />Zapisz</button>
 	</div>
 
+	<LoggingCard review={data.settings.review} lang={data.settings.lang} preferences={data.preferences} theme={data.theme} />
+
 	<AgentCard
 		tokens={data.tokens}
 		mcpUrl={data.mcpUrl}
@@ -289,7 +294,7 @@
 </main>
 
 <style>
-	.themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem; }
+	.themes { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.6rem; }
 	button.theme { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.5rem; border-radius: 16px; background: var(--surface-2); border: 2px solid transparent; text-align: left; }
 	button.theme.active { border-color: var(--accent); }
 	.preview { display: flex; align-items: center; justify-content: space-between; padding: 0.7rem; border-radius: 11px; background: var(--preview-bg); }

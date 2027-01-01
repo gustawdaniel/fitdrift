@@ -1,15 +1,21 @@
 <script lang="ts">
 	import '../app.css';
+	import '../lib/rhoe/rhoe.css';
 	import favicon from '#lib/assets/favicon.svg';
 	import type { LayoutProps } from './$types';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { makeUi, provideUi } from '../lib/rhoe/msgs';
+	import RhoeShell from '../lib/rhoe/Shell.svelte';
 	import { installGlobalErrorReporting } from '../lib/report';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Settings from '@lucide/svelte/icons/settings';
 
 	let { children, data }: LayoutProps = $props();
+
+	const ui = $derived(makeUi(data.lang));
+	provideUi(() => ui);
 
 	onMount(() => {
 		if (data.user) installGlobalErrorReporting();
@@ -28,9 +34,13 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{@render children()}
+{#if data.user && data.theme === 'rhoe'}
+	<RhoeShell user={data.user.id}>{@render children()}</RhoeShell>
+{:else}
+	{@render children()}
+{/if}
 
-{#if data.user}
+{#if data.user && data.theme !== 'rhoe'}
 	<nav class="tabbar" aria-label="Sekcje">
 		{#each TABS as t (t.href)}
 			<a href={t.href} class:active={active(t.href)} aria-current={active(t.href) ? 'page' : undefined}>

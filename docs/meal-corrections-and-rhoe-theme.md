@@ -1,0 +1,23 @@
+# Meal corrections and the Rhoe theme
+
+Decisions a maintainer needs to know.
+
+- **Ingredients stay in `food_logs.meta.items`.** Old rows work without a data migration. New fields
+  (`per100`, `source`, `ref`, `verified`…) are optional. `src/lib/meal.ts` holds all the arithmetic and is
+  shared by server, UI and tests.
+- **Corrections are operations, not new meals.** The UI, MCP (`correct_meal`) and the model all produce
+  a list of `MealOp`. Gemini only picks operations; it can't rewrite a meal or touch an ingredient that
+  wasn't mentioned. Totals come from per-100 g values, so repeated edits don't accumulate rounding.
+- **Undo and conflicts.** Each change stores a snapshot in `meal_revisions`. `tag` (a hash of the row)
+  detects that an entry changed since it was read; the API then answers 409 with the current entry.
+- **Retries.** Writes accept `Idempotency-Key`. Queued meals carry the key as `client_key`, so a photo
+  sent twice after a lost response is still one meal.
+- **Offline outbox.** The Rhoe views store a meal in IndexedDB first and send it second. It is sent when
+  the app is open; browsers such as Firefox have no Background Sync.
+- **Voice** is recorded in the browser and sent as 16 kHz WAV, because Web Speech isn't available in Firefox.
+- **Theme.** `src/lib/rhoe/rhoe.css` overrides the existing CSS tokens, so Charts and Settings follow.
+  Only Today and Diary have separate components, and the default theme is unchanged. The energy sphere
+  (three.js) loads after the page, pauses when idle, and falls back to CSS without WebGL.
+- **New tables/columns** (created at start): `meal_revisions`, `idempotency_keys`, `food_preferences`,
+  `pending_meals.eaten_time/client_key/next_at`, `food_logs.logged_at`. All are removed with the account.
+- Fonts: Oxanium and Smooch Sans, SIL OFL 1.1, licences next to the files.

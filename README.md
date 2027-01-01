@@ -19,6 +19,11 @@ and query your diary from Claude or any other MCP client.
 - **Meal from a photo or a description.** Gemini estimates the dish, portion, kcal, macros and
   detailed nutrients (sugars, fiber, sodium, fatty acids, vitamins, minerals). Photos are processed
   in a background queue and the meal is accepted automatically.
+- **Ingredient-level corrections.** Change an amount, swap a product, add or remove an ingredient, or
+  say what was wrong ("the mayo was light, the cheese was 40 g"). Only the named ingredients change,
+  totals are recalculated, every change can be undone, and a swapped product is remembered.
+- **Rhoe theme** (Settings → Motyw): its own Today and Diary views in Polish or English, voice
+  logging, and an offline outbox that keeps photos on the phone until they are sent.
 - **Barcode scanning** in the browser (ZXing) with product data from [Open Food Facts](https://world.openfoodfacts.org/).
 - **Basic foods database** from [USDA FoodData Central](https://fdc.nal.usda.gov/) with Polish
   translations and household portions ("1 medium apple = 182 g").
@@ -26,7 +31,7 @@ and query your diary from Claude or any other MCP client.
 - **Insights:** top products by kcal, sugars and sodium, a micronutrient balance, and
   weekday by time of day patterns (conclusions appear only with enough data).
 - **MCP server** at `/mcp` (`add_meal`, `estimate_meal`, `search_food`, `get_day`, `get_summary`,
-  `get_insights`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
+  `get_insights`, `get_meal`, `correct_meal`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
 - **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
 - **Import from Lose It** (CSV export).
 
