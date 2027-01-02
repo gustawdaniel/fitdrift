@@ -9,6 +9,7 @@ and query your diary from Claude or any other MCP client.
   <img src="docs/screenshots/diary.png" width="200" alt="Daily diary: calories and macros">
   <img src="docs/screenshots/meals.png" width="200" alt="Adding meals by text, photo or barcode">
   <img src="docs/screenshots/charts.png" width="200" alt="Charts: macros by time of day, calories, weight">
+  <img src="docs/screenshots/rhoe.jpg" width="200" alt="Optional Rhoe theme: the day as a fuel gauge">
   <img src="docs/screenshots/mcp.png" width="200" alt="Connecting an AI agent over MCP">
 </p>
 
@@ -19,6 +20,11 @@ and query your diary from Claude or any other MCP client.
 - **Meal from a photo or a description.** Gemini estimates the dish, portion, kcal, macros and
   detailed nutrients (sugars, fiber, sodium, fatty acids, vitamins, minerals). Photos are processed
   in a background queue and the meal is accepted automatically.
+- **Ingredient-level corrections.** Change an amount, swap a product, add or remove an ingredient, or
+  say what was wrong ("the mayo was light, the cheese was 40 g"). Only the named ingredients change,
+  totals are recalculated, every change can be undone, and a swapped product is remembered.
+- **Rhoe theme** (Settings → Motyw): its own Today and Diary views in Polish or English, voice
+  logging, and an offline outbox that keeps photos on the phone until they are sent.
 - **Barcode scanning** in the browser (ZXing) with product data from [Open Food Facts](https://world.openfoodfacts.org/).
 - **Basic foods database** from [USDA FoodData Central](https://fdc.nal.usda.gov/) with Polish
   translations and household portions ("1 medium apple = 182 g").
@@ -26,9 +32,10 @@ and query your diary from Claude or any other MCP client.
 - **Insights:** top products by kcal, sugars and sodium, a micronutrient balance, and
   weekday by time of day patterns (conclusions appear only with enough data).
 - **MCP server** at `/mcp` (`add_meal`, `estimate_meal`, `search_food`, `get_day`, `get_summary`,
-  `get_insights`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
+  `get_insights`, `get_meal`, `correct_meal`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`, `set_goals`).
 - **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
 - **Import from Lose It** (CSV export).
+- **Installable** on a phone or desktop from the browser menu. It still needs a connection.
 
 ## Stack
 
@@ -130,8 +137,8 @@ Create a personal token in **Settings** and add the server to your MCP client:
 }
 ```
 
-A token has full access, read-only access (*Tylko odczyt*) or read and goals access (*Odczyt i cele*). A read-only token can use `get_day`, `get_summary`,
-`get_insights`, `get_weight_history` and `search_food`. It can't change the diary or spend the daily AI limit.
+A token has full access, read-only access (*Tylko odczyt*) or read and goals access (*Odczyt i cele*). A read-only token can use `get_day`, `get_meal`,
+`get_summary`, `get_insights`, `get_weight_history`, `get_fitness_history` and `search_food`. It can't change the diary or spend the daily AI limit.
 A read and goals token can also call `set_goals`, which sets the daily calorie limit and the protein minimum.
 
 ## Privacy

@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { writeFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
-import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const execFileAsync = promisify(execFile);
@@ -29,11 +29,77 @@ const S3_ACCESS_KEY = process.env.S3_ACCESS_KEY ?? '';
 const S3_SECRET_KEY = process.env.S3_SECRET_KEY ?? '';
 
 const SAFE_KEY_TAIL = /^[\w.-]+$/;
+const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** Czy klucz ma bezpieczny format `${S3_PHOTO_PREFIX}/<plik>`. */
+export function isPhotoKey(key: string): boolean {
+	return key.startsWith(`${S3_PHOTO_PREFIX}/`) && SAFE_KEY_TAIL.test(key.slice(S3_PHOTO_PREFIX.length + 1));
+}
 
 /** Czy klucz S3 należy do wskazanego użytkownika (nowy format `u<id>-upload-...`). */
 export function isUserPhotoKey(key: string, userId: number): boolean {
 	const prefix = `${S3_PHOTO_PREFIX}/u${userId}-`;
 	return key.startsWith(prefix) && SAFE_KEY_TAIL.test(key.slice(S3_PHOTO_PREFIX.length + 1));
+}
+
+const sha256Hex = (data: string) => createHash('sha256').update(data).digest('hex');
+const hmac = (key: string | Buffer, data: string) => createHmac('sha256', key).update(data).digest();
+
+/** Podpisane żądanie GET (AWS SigV4) dla prywatnego obiektu na S3 / DigitalOcean Spaces. */
+export function signedGetRequest(
+	key: string,
+	cfg: { bucket: string; host: string; hostBucket?: string; accessKey: string; secretKey: string; region?: string },
+	now = new Date()
+): { url: string; headers: Record<string, string> } {
+	const host = cfg.hostBucket ? cfg.hostBucket.replace('%(bucket)s', cfg.bucket) : `${cfg.bucket}.${cfg.host}`;
+	const region = cfg.region || cfg.host.split('.')[0] || 'us-east-1';
+	const encodedPath = key
+		.split('/')
+		.map((s) => encodeURIComponent(s))
+		.join('/');
+	const amzDate = now.toISOString().replace(/[:-]|\.\d{3}/g, '');
+	const dateStamp = amzDate.slice(0, 8);
+	const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${EMPTY_SHA256}\nx-amz-date:${amzDate}\n`;
+	const signedHeaders = 'host;x-amz-content-sha256;x-amz-date';
+	const canonicalRequest = `GET\n/${encodedPath}\n\n${canonicalHeaders}\n${signedHeaders}\n${EMPTY_SHA256}`;
+	const scope = `${dateStamp}/${region}/s3/aws4_request`;
+	const stringToSign = `AWS4-HMAC-SHA256\n${amzDate}\n${scope}\n${sha256Hex(canonicalRequest)}`;
+	const kDate = hmac(`AWS4${cfg.secretKey}`, dateStamp);
+	const kRegion = hmac(kDate, region);
+	const kService = hmac(kRegion, 's3');
+	const kSigning = hmac(kService, 'aws4_request');
+	const signature = createHmac('sha256', kSigning).update(stringToSign).digest('hex');
+	return {
+		url: `https://${host}/${encodedPath}`,
+		headers: {
+			'x-amz-content-sha256': EMPTY_SHA256,
+			'x-amz-date': amzDate,
+			Authorization: `AWS4-HMAC-SHA256 Credential=${cfg.accessKey}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`
+		}
+	};
+}
+
+/** Pobiera prywatne zdjęcie z S3 (SigV4 GET). Zwraca null, gdy brak S3 lub obiektu. */
+export async function getPhoto(key: string): Promise<{ body: Buffer; contentType: string } | null> {
+	const bucket = process.env.S3_BUCKET ?? S3_BUCKET;
+	const host = process.env.S3_HOST ?? S3_HOST;
+	const hostBucket = process.env.S3_HOST_BUCKET ?? S3_HOST_BUCKET;
+	const accessKey = process.env.S3_ACCESS_KEY ?? S3_ACCESS_KEY;
+	const secretKey = process.env.S3_SECRET_KEY ?? S3_SECRET_KEY;
+	if (!bucket || !host || !accessKey || !secretKey || !isPhotoKey(key)) return null;
+	const req = signedGetRequest(key, { bucket, host, hostBucket, accessKey, secretKey, region: process.env.S3_REGION });
+	const res = await fetch(req.url, { headers: req.headers, signal: AbortSignal.timeout(15_000) });
+	if (!res.ok) return null;
+	const len = Number(res.headers.get('content-length') ?? 0);
+	if (len > MAX_PHOTO_BYTES) return null;
+	const body = Buffer.from(await res.arrayBuffer());
+	if (!body.length || body.length > MAX_PHOTO_BYTES) return null;
+	const rawMime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+	const fallback = key.endsWith('.png') ? 'image/png' : key.endsWith('.webp') ? 'image/webp' : 'image/jpeg';
+	const contentType = ALLOWED_IMAGE_MIMES.has(rawMime) ? rawMime : fallback;
+	return { body, contentType };
 }
 
 /**

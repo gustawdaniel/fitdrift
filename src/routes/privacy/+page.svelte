@@ -4,7 +4,7 @@
 
 	let { data } = $props();
 	const op = $derived(data.operator);
-	const LEGAL_UPDATED = '29 października 2026';
+	const LEGAL_UPDATED = '1 stycznia 2027';
 </script>
 
 <svelte:head>
@@ -27,6 +27,9 @@
 		<li><strong>Dane konta Google:</strong> identyfikator konta, adres e-mail, imię i nazwisko, adres zdjęcia profilowego. Nie otrzymujemy Twojego hasła.</li>
 		<li><strong>Dane, które wpisujesz:</strong> posiłki (nazwa, ilość, kalorie, makroskładniki), pomiary wagi, cele żywieniowe, płeć, data urodzenia i wzrost.</li>
 		<li><strong>Zdjęcia posiłków i opisy</strong> przesyłane do rozpoznania. Zdjęcia (pomniejszone do ok. 1024 px) przechowujemy jako prywatne pliki, dostępne tylko dla aplikacji — razem z wynikiem rozpoznania (nazwa, wartości odżywcze).</li>
+		<li><strong>Nagrania głosu</strong>, gdy dyktujesz posiłek lub poprawkę. Służą tylko do rozpoznania; po udanym zapisie posiłku usuwamy nagranie z kolejki.</li>
+		<li><strong>Zapamiętane produkty:</strong> Twoja nazwa i wybrany produkt. Możesz je zmienić lub usunąć w Ustawieniach.</li>
+		<li><strong>Google Fit (opcjonalnie):</strong> jeśli sam połączysz konto w Ustawieniach, aplikacja odczytuje wybrane przez Ciebie dane zdrowotne i aktywności (waga, wzrost, % tkanki tłuszczowej, kroki, dystans, prędkość, rodzaj i czas aktywności, spalone kalorie, tętno, ciśnienie, saturacja, temperatura, sen, treningi, żywienie — jeśli są na Twoim koncie, także z poprzednich lat; bez śladów GPS) i przechowuje token OAuth potrzebny do ich synchronizacji. Połączenie możesz w każdej chwili odłączyć w Ustawieniach.</li>
 		<li><strong>Tokeny API</strong> do podłączenia agenta AI — przechowujemy tylko ich skrót (hash), nazwę i datę ostatniego użycia.</li>
 		<li><strong>Dane techniczne:</strong> ciasteczko sesji, logi błędów (adres podstrony, kod błędu, typ przeglądarki, identyfikator konta).</li>
 	</ul>
@@ -44,7 +47,7 @@
 
 	<h2>4. Odbiorcy danych</h2>
 	<ul>
-		<li><strong>Google</strong> — logowanie (Google Sign-In) oraz rozpoznawanie posiłków ze zdjęć i opisów (Gemini API). Do Gemini trafia wyłącznie zdjęcie lub opis posiłku, bez danych konta.</li>
+		<li><strong>Google</strong> — logowanie (Google Sign-In) oraz rozpoznawanie posiłków ze zdjęć, opisów i nagrań (Gemini API). Do Gemini trafia zdjęcie, opis lub nagranie, a przy poprawianiu słowami także składniki tego posiłku i Twoje zapamiętane produkty, bez danych konta.</li>
 		<li><strong>Open Food Facts</strong> — przy skanowaniu kodu kreskowego lub wyszukiwaniu produktu wysyłany jest sam kod albo wpisana fraza, bez danych konta.</li>
 		<li><strong>DigitalOcean</strong> — przechowywanie zdjęć posiłków (DigitalOcean Spaces, centrum danych we Frankfurcie, UE; pliki prywatne).</li>
 		<li>Dostawca serwera, na którym działa aplikacja.</li>

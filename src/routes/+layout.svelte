@@ -28,9 +28,14 @@
 	<link rel="icon" href={favicon} />
 </svelte:head>
 
-{@render children()}
+{#if data.user && data.shell}
+	{@const Shell = data.shell}
+	<Shell user={data.user.id} lang={data.lang}>{@render children()}</Shell>
+{:else}
+	{@render children()}
+{/if}
 
-{#if data.user}
+{#if data.user && !data.shell}
 	<nav class="tabbar" aria-label="Sekcje">
 		{#each TABS as t (t.href)}
 			<a href={t.href} class:active={active(t.href)} aria-current={active(t.href) ? 'page' : undefined}>

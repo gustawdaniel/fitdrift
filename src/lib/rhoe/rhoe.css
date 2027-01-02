@@ -1,0 +1,123 @@
+/* Motyw „Rhoe”. Zmienia te same tokeny co pozostałe motywy, więc Wykresy i Ustawienia też go dostają;
+   Dziś, Dziennik i Przepisy mają w tym motywie własne widoki z src/lib/rhoe. */
+@font-face { font-family: Oxanium; src: url(./fonts/Oxanium-Light.ttf); font-weight: 300; font-display: swap; }
+@font-face { font-family: Oxanium; src: url(./fonts/Oxanium-Medium.ttf); font-weight: 500; font-display: swap; }
+/* tylko cyfry, do zjedzonych kalorii na tarczy */
+@font-face { font-family: 'Oxanium Digits'; src: url(./fonts/Oxanium-Bold-digits.woff2) format('woff2'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Smooch Sans'; src: url(./fonts/SmoochSans.woff2) format('woff2'); font-weight: 380 500; size-adjust: 116%; font-display: swap; }
+
+:root[data-theme='rhoe'] {
+	--bg: #050b0b;
+	--surface: #0c1716;
+	--surface-2: #16252299;
+	--border: #f1ebe81f;
+	--border-strong: #f1ebe833;
+	--grid: #f1ebe814;
+	--track: #f1ebe81c;
+	--text-1: #f8f5f3;
+	--text-2: #d2ccc9;
+	--text-3: #a59e9b;
+	/* akcent: czerwień wskazówki prędkościomierza; zielony zostaje tylko znakiem „cel spełniony” na wykresach */
+	--neutral: #ff1a2e;
+	--kcal: #ff3847;
+	--good: #4fe3b0;
+	--protein: #ab8cff;
+	--carbs: #4fd8f2;
+	--fat: #f6b24e;
+
+	--pane-edge: #ffffff24;
+	--face: #ffffff12;
+	--face-on: #ffffff26;
+	--sentence: 'Smooch Sans', system-ui, sans-serif;
+	--tabbar-h: 3.5rem;
+}
+/* Karty wykresów i ustawień stoją jedna pod drugą, więc świecą słabiej niż panel na Dziś. */
+:root[data-theme='rhoe'] { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='320' height='320'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .93 0 0 0 0 .9 .9 .9 0 0 -.78'/%3E%3C/filter%3E%3Crect width='320' height='320' filter='url(%23n)' opacity='.33'/%3E%3C/svg%3E") 0 0 / 160px; --wash: 1; --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.72' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.43' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='1.6' opacity='.78'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='1.4' opacity='.78'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='rhoe'] .card { --wash: 0.4; --mark-glow: drop-shadow(0 0 5px #ffffff40); --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g' x='-60%25' y='-60%25' width='220%25' height='220%25'%3E%3CfeGaussianBlur stdDeviation='4.5'/%3E%3C/filter%3E%3Cg fill='none'%3E%3Cpath d='M20 66V29L29 20H66' stroke='%23ff1428' stroke-width='7' opacity='.3' filter='url(%23g)'/%3E%3Cpath d='M220 176V211L211 220H176' stroke='%23ff1428' stroke-width='5' opacity='.18' filter='url(%23g)'/%3E%3Cpath d='M20 62V29L29 20H62' stroke='%23ff2a3c' stroke-width='1.6' opacity='.78'/%3E%3Cpath d='M220 182V211L211 220H182' stroke='%23ff2a3c' stroke-width='1.4' opacity='.78'/%3E%3C/g%3E%3C/svg%3E"); }
+:root[data-theme='rhoe'] body { font-family: Oxanium, system-ui, sans-serif; font-weight: 300; letter-spacing: 0.01em; background: var(--bg); }
+/* głębia i ziarno za każdą stroną; nie animowane, więc nic nie kosztuje po narysowaniu */
+:root[data-theme='rhoe'] body::before {
+	content: ''; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+	background:
+		radial-gradient(60% 34% at 50% 31%, #0f4a3a75, transparent 75%),
+		radial-gradient(70% 30% at 88% 8%, #12403f4d, transparent 70%),
+		radial-gradient(65% 32% at 6% 58%, #0d352b4d, transparent 70%),
+		radial-gradient(80% 40% at 70% 82%, #0b2c2a66, transparent 72%),
+		#050b0b;
+}
+:root[data-theme='rhoe'] body::after {
+	content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: 0.5;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .9 0 0 0 0 .85 0 0 0 .5 -.16'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23g)' opacity='.35'/%3E%3C/svg%3E");
+}
+/* Panel „Kokpit”: ścięta blacha z ziarnem i ukośne odblaski.
+   Krawędź z poświatą to jeden rysunek w border-image, a nic tu się nie rusza i nie rozmywa tła, więc przewijanie jest tanie. */
+:root[data-theme='rhoe'] :is(.card, .rh-pane) {
+	position: relative; isolation: isolate; background: none; border: 1px solid transparent; border-radius: 0; box-shadow: none;
+	border-image: var(--edge) 112 / 112px / 20px;
+}
+/* komputer: szersza kolumna, ale z marginesem po bokach */
+@media (min-width: 900px) { :root[data-theme='rhoe'] body { max-width: min(880px, 88vw); } }
+:root[data-theme='rhoe'] :is(.card, .rh-pane)::before {
+	content: ''; position: absolute; inset: -1px; z-index: -1; pointer-events: none;
+	clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+	background:
+		var(--grain),
+		linear-gradient(115deg, rgb(255 20 40 / calc(0.14 * var(--wash))), rgb(255 20 40 / calc(0.08 * var(--wash))) 45%, rgb(255 20 40 / calc(0.05 * var(--wash)))),
+		linear-gradient(115deg, transparent 58%, #ffffff04 58% 64%, transparent 64% 67%, #ffffff03 67% 69%, transparent 69%),
+		#000000fa;
+}
+:root[data-theme='rhoe'] :is(.rh-btn, .rh-field, .card button, .stats div) { border-radius: 0; }
+/* niski pasek (dzień, komunikat) jest za mały na rysunek z poświatą, dostaje samą dolną krawędź */
+:root[data-theme='rhoe'] .rh-pane.strip { border-image-source: none; box-shadow: 0 9px 22px -14px #ff1428a6; }
+:root[data-theme='rhoe'] .rh-pane.strip::before { inset: 0; clip-path: none; border-bottom: 1px solid #ff1a2e; background: var(--grain), linear-gradient(115deg, #ff14282e, #ff142817 45%, #ff14280f), #000000fa; }
+:root[data-theme='rhoe'] :is(h1, h2, h3, strong, b) { font-weight: 500; }
+:root[data-theme='rhoe'] .logo { background: none; color: var(--neutral); border: 1px solid var(--pane-edge); }
+:root[data-theme='rhoe'] :is(.icon-btn.primary, button.primary) { background: #b01226; border-color: transparent; color: #fff6f4; }
+:root[data-theme='rhoe'] :focus-visible { outline: 2px solid var(--neutral); outline-offset: 2px; }
+
+/* Domyślne wartości dla klocków .rh-*: edytor składników działa też w pozostałych motywach. */
+:root {
+	--face: var(--surface);
+	--face-on: var(--border);
+	--pane-edge: var(--border-strong);
+	--sentence: inherit;
+	--ui: inherit;
+}
+:root[data-theme='rhoe'] { --ui: Oxanium, system-ui, sans-serif; }
+
+/* Wspólne klocki nowych widoków. Cel dotyku co najmniej 44 px. */
+.rh-btn {
+	display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 44px; padding: 0 1rem;
+	border: 0; border-radius: 12px; background: var(--face); color: var(--text-1); font-family: var(--ui); font-size: 0.95rem; font-weight: inherit; letter-spacing: 0.02em; cursor: pointer;
+}
+/* tylko przy myszy: na telefonie podświetlenie zostawałoby po dotknięciu */
+@media (hover: hover) { .rh-btn:hover:not(:disabled) { background: var(--face-on); } }
+.rh-btn:disabled { opacity: 0.45; cursor: default; }
+.rh-btn.on { background: var(--face-on); color: var(--kcal); }
+.rh-btn.main { background: linear-gradient(100deg, #d4142ac2, #a00d22b8); font-weight: 500; }
+.rh-btn.main:hover:not(:disabled) { background: linear-gradient(100deg, #e61c33d9, #b81229d1); }
+.rh-btn.bare { background: none; color: var(--text-2); }
+.rh-btn.bare.on { color: var(--kcal); }
+.rh-btn.square { width: 44px; padding: 0; flex: none; }
+.rh-btn.danger { color: #ffb1a8; }
+.rh-field {
+	width: 100%; min-height: 44px; padding: 0.6rem 0.8rem; border: 1px solid var(--pane-edge); border-radius: 12px;
+	background: #04080ab8; color: var(--text-1); font-family: var(--sentence); font-size: 1.05rem; line-height: 1.35;
+}
+.rh-field::placeholder { color: var(--text-3); opacity: 1; }
+.rh-label { font-family: var(--ui); font-size: 0.74rem; line-height: 1.2; font-weight: inherit; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-3); margin: 0; }
+.rh-text { font-family: var(--sentence); font-size: 1.05rem; line-height: 1.35; color: var(--text-2); margin: 0; }
+.rh-list { list-style: none; margin: 0; padding: 0; }
+.rh-list > li + li { border-top: 1px solid var(--grid); }
+.rh-num { font-variant-numeric: tabular-nums; }
+.rh-row { display: flex; align-items: center; gap: 0.5rem; }
+.rh-page { padding: calc(env(safe-area-inset-top) + 0.5rem) 0 1rem; }
+.rh-head { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.rh-head h1 { margin: 0; font: 300 1.3rem Oxanium, sans-serif; letter-spacing: 0.03em; }
+.rh-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--c, var(--kcal)); box-shadow: 0 0 8px var(--c, var(--kcal)); }
+/* belka na samej górze: dzień na Dziś, tydzień w Dzienniku */
+.rh-bar { position: sticky; top: env(safe-area-inset-top); z-index: 3; display: flex; align-items: center; justify-content: space-between; margin: 0 -1rem; border-width: 0; }
+.rh-bar .rh-btn { min-height: 48px; text-decoration: none; }
+.rh-bar .rh-btn:not(.square), :root[data-theme='rhoe'] .rh-bar h1 { flex: 1; color: var(--text-1); font-size: 1.1rem; font-weight: 700; }
+.rh-bar .rh-btn:disabled:not(.square) { opacity: 1; }
+.rh-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

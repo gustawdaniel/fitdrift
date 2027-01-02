@@ -1,0 +1,12 @@
+.fit p { margin: 0; }
+.fit svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+.fit text { fill: var(--text-3); font-size: 10.5px; }
+.fit text.strong { fill: var(--text-1); font-weight: 600; }
+.fit .grid { stroke: var(--grid); stroke-width: 1; }
+.fit .cursor { stroke: var(--text-2); stroke-width: 1; }
+.fit .what { min-height: 2.7em; font-size: 0.88rem; line-height: 1.35; color: var(--text-2); margin-bottom: 0.5rem; }
+.fit .what b { color: var(--text-1); }
+.fit .legend { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-top: 0.6rem; font-size: 0.78rem; color: var(--text-2); }
+.fit .legend span { display: inline-flex; align-items: center; gap: 0.35rem; }
+.fit .legend i { width: 10px; height: 10px; border-radius: 3px; }
+.fit .note { margin-top: 0.55rem; color: var(--text-3); font-size: 0.75rem; line-height: 1.45; }

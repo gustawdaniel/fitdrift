@@ -37,6 +37,8 @@
 	import Check from '@lucide/svelte/icons/check';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import ChartLine from '@lucide/svelte/icons/chart-line';
+	import DayCourse from '../lib/components/DayCourse.svelte';
+	import { minutes } from '../lib/dayCourse';
 	import SourceIcon from '../lib/components/SourceIcon.svelte';
 
 	let { data } = $props();
@@ -498,6 +500,10 @@
 	<title>FitDrift — Żywienie & Waga</title>
 </svelte:head>
 
+{#if data.todayView}
+	{@const TodayView = data.todayView}
+	<TodayView {data} />
+{:else}
 {#if scanning}
 	<BarcodeScanner onScan={onScan} onClose={() => (scanning = false)} />
 {/if}
@@ -728,6 +734,10 @@
 		{/if}
 	</section>
 
+	{#if data.entries.some((e) => minutes(e.eaten_time) != null && (e.calories ?? 0) > 0)}
+		{#key data.day}<DayCourse entries={data.entries} usual={data.usual} target={data.settings.budget_kcal} now={isToday} />{/key}
+	{/if}
+
 	<section class="card">
 		<h2 class="card-title"><Scale size={17} />Waga</h2>
 		<div class="weight-row">
@@ -755,6 +765,7 @@
 	</section>
 
 </main>
+{/if}
 
 <style>
 	h3 { margin: 0; font-size: 1.05rem; }

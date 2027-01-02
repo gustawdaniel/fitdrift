@@ -7,6 +7,10 @@ import {
 	dailySeries,
 	db,
 	deleteFoodLog,
+	fitnessDay,
+	fitnessPointsRange,
+	fitnessPointTypes,
+	fitnessRange,
 	getSettings,
 	insertFoodLog,
 	isDate,
@@ -14,8 +18,9 @@ import {
 	localTime,
 	rescaleFoodLog,
 	setEatenTime,
+	recordWeighIn,
+	warsawInstant,
 	setSetting,
-	upsertWeight,
 	weightSeries,
 	type Settings
 } from './db';
@@ -23,6 +28,11 @@ import { basicFoodToResult, searchBasicFoods } from './fdc';
 import { estimateFood } from './gemini';
 import { QuotaError, takeAiQuota } from './aiQuota';
 import { insights } from './insights';
+import { canUndo, getEntry, MealConflict, MealNotFound, patchMeal, undoMeal } from './meals';
+import { once, remembered } from './idempotency';
+import { NoCorrectionError, readCorrection } from './corrections';
+import { listPreferences } from './preferences';
+import { entryState, MealPatchError, toMeal } from '../meal';
 import { NUTRIENTS, pickNutrients, type Nutrients } from '../nutrients';
 import { log } from './log';
 import { searchProducts, toFood } from './off';
@@ -142,6 +152,7 @@ function day(uid: number, d: string) {
 		t.fat_g += e.fat ?? 0;
 	}
 	const s = getSettings(uid);
+	const fit = fitnessDay(uid, d);
 	const totals = { kcal: Math.round(t.kcal), protein_g: r1(t.protein_g), carbs_g: r1(t.carbs_g), fat_g: r1(t.fat_g) };
 	return {
 		date: d,
@@ -165,8 +176,34 @@ function day(uid: number, d: string) {
 			carbs_g: s.carbs_max_g == null ? null : r1(s.carbs_max_g - t.carbs_g),
 			fat_g: s.fat_max_g == null ? null : r1(s.fat_max_g - t.fat_g)
 		},
-		weight_kg: weightSeries(uid).find((w) => w.date === d)?.weight ?? null
+		weight_kg: weightSeries(uid).find((w) => w.date === d)?.weight ?? null,
+		...(fit.metrics || fit.sessions.length ? { fitness: fit } : {})
 	};
+}
+
+function describeMeal(uid: number, id: number) {
+	const e = getEntry(uid, id);
+	return {
+		id,
+		name: e.name,
+		date: e.date,
+		time: e.eaten_time,
+		state: entryState(e),
+		totals: { kcal: e.calories, protein_g: e.protein, carbs_g: e.carbs, fat_g: e.fat },
+		items: toMeal(e).items.map((it) => ({ id: it.id, name: it.name, brand: it.brand, grams: it.grams || null, kcal: it.calories, protein_g: it.protein_g, carbs_g: it.carbs_g, fat_g: it.fat_g, source: it.source, verified: !!it.verified })),
+		can_undo: canUndo(uid, e),
+		remembered: listPreferences(uid).map((p) => ({ id: p.id, name: p.phrase, product: p.product.name }))
+	};
+}
+
+/** Błędy poprawek są dla agenta czytelnym komunikatem, nie awarią serwera. */
+function mealErrors<T>(f: () => T): T {
+	try {
+		return f();
+	} catch (err) {
+		if (err instanceof MealConflict || err instanceof MealNotFound || err instanceof MealPatchError || err instanceof NoCorrectionError) throw new ToolError(err.message);
+		throw err;
+	}
 }
 
 // ---- narzędzia ----
@@ -207,11 +244,16 @@ const TOOLS: Tool[] = [
 					properties: Object.fromEntries(NUTRIENTS.map((n) => [n.key, { type: 'number', description: `${n.label} (${n.unit})` }]))
 				},
 				date: DATE,
-				time: TIME
+				time: TIME,
+				request_id: { type: 'string', description: 'Opcjonalny unikalny klucz. Ponowienie z tym samym kluczem nie doda posiłku drugi raz.' }
 			},
 			required: ['name']
 		},
 		async run(uid, a) {
+			const requestId = str(a, 'request_id', false, 80);
+			const key = requestId ? `mcp-${requestId}` : null;
+			const repeated = remembered<{ added: Json; date: string }>(uid, key);
+			if (repeated) return { added: repeated.added, day: day(uid, repeated.date) };
 			const name = str(a, 'name', true, 300)!;
 			let quantity = num(a, 'quantity', { min: 0.01, max: 10000 });
 			let unit = str(a, 'unit', false, 40) ?? 'g';
@@ -239,7 +281,8 @@ const TOOLS: Tool[] = [
 					unit = est.unit || 'g';
 				}
 			}
-			const { id } = insertFoodLog(
+			const added = once(uid, key, () => {
+				const { id } = insertFoodLog(
 				uid,
 				{
 					name,
@@ -256,7 +299,9 @@ const TOOLS: Tool[] = [
 				},
 				d
 			);
-			return { added: { id, name, date: d, quantity, unit, kcal: calories, protein_g: protein, carbs_g: carbs, fat_g: fat, estimated }, day: day(uid, d) };
+				return { added: { id, name, date: d, quantity, unit, kcal: calories, protein_g: protein, carbs_g: carbs, fat_g: fat, estimated }, date: d };
+			}).added;
+			return { added, day: day(uid, d) };
 		}
 	},
 	{
@@ -366,6 +411,62 @@ const TOOLS: Tool[] = [
 		}
 	},
 	{
+		name: 'get_meal',
+		title: 'Składniki posiłku',
+		description: 'Składniki jednego wpisu (id, nazwa, gramy, kcal i makro, źródło danych, czy potwierdzone) oraz zapamiętane produkty użytkownika. Użyj przed correct_meal.',
+		inputSchema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			return mealErrors(() => describeMeal(uid, num(a, 'id', { min: 1, required: true })!));
+		}
+	},
+	{
+		name: 'correct_meal',
+		title: 'Popraw składniki',
+		description:
+			'Poprawia wybrane składniki wpisu; pozostałe zostają bez zmian, a sumy przeliczają się same. Podaj tylko to, co się zmienia. Id składników z get_meal. Ostatnią poprawkę cofa undo: true.',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				id: { type: 'integer', description: 'id wpisu' },
+				undo: { type: 'boolean', description: 'Cofnij ostatnią poprawkę tego wpisu' },
+				request_id: { type: 'string', description: 'Opcjonalny unikalny klucz: ponowienie nie zastosuje poprawki drugi raz' },
+				changes: {
+					type: 'array',
+					items: {
+						type: 'object',
+						properties: {
+							action: { type: 'string', enum: ['quantity', 'replace', 'remove', 'add', 'scale_meal'] },
+							item: { type: 'string', description: 'id składnika (quantity, replace, remove)' },
+							grams: { type: 'number' },
+							factor: { type: 'number', description: 'scale_meal: mnożnik całości' },
+							name: { type: 'string', description: 'replace, add' },
+							remembered: { type: 'integer', description: 'id zapamiętanego produktu zamiast name i wartości' },
+							kcal_100g: { type: 'number' },
+							protein_100g: { type: 'number' },
+							fat_100g: { type: 'number' },
+							carbs_100g: { type: 'number' }
+						},
+						required: ['action']
+					}
+				}
+			},
+			required: ['id']
+		},
+		run(uid, a) {
+			const id = num(a, 'id', { min: 1, required: true })!;
+			const requestId = str(a, 'request_id', false, 80);
+			return mealErrors(() => {
+				const diff = once(uid, requestId ? `mcp-${requestId}` : null, () => {
+					if (a.undo === true) return undoMeal(uid, id).diff;
+					const entry = getEntry(uid, id);
+					return patchMeal(uid, id, readCorrection({ changes: a.changes }, toMeal(entry), listPreferences(uid)), { tag: entry.tag, actor: 'mcp' }).diff;
+				});
+				return { ...diff, meal: describeMeal(uid, id) };
+			});
+		}
+	},
+	{
 		name: 'delete_meal',
 		title: 'Usuń wpis',
 		description: 'Usuwa wpis z dziennika. id z get_day. Potwierdź z użytkownikiem przed usunięciem.',
@@ -381,14 +482,15 @@ const TOOLS: Tool[] = [
 	{
 		name: 'log_weight',
 		title: 'Zapisz wagę',
-		description: 'Zapisuje pomiar masy ciała (kg) w danym dniu; nadpisuje pomiar z tego dnia.',
-		inputSchema: { type: 'object', properties: { weight_kg: { type: 'number', minimum: 20, maximum: 400 }, date: DATE }, required: ['weight_kg'] },
-		annotations: { idempotentHint: true },
+		description: 'Zapisuje pomiar masy ciała (kg) z godziną. Każde wywołanie dodaje osobny pomiar; wartością dnia staje się ostatnio zapisany. Bez time: dziś = teraz, dzień wstecz = godzina nieznana.',
+		inputSchema: { type: 'object', properties: { weight_kg: { type: 'number', minimum: 20, maximum: 400 }, date: DATE, time: { type: 'string', pattern: '^\\d{1,2}:\\d{2}$', description: 'GG:MM — godzina ważenia' } }, required: ['weight_kg'] },
 		run(uid, a) {
 			const w = num(a, 'weight_kg', { min: 20, max: 400, required: true })!;
 			const d = date(a);
-			upsertWeight(uid, d, Math.round(w * 10) / 10);
-			return { date: d, weight_kg: Math.round(w * 10) / 10, goal_weight_kg: getSettings(uid).goal_weight };
+			const measuredAt = a.time == null ? null : typeof a.time === 'string' ? warsawInstant(d, a.time) : null;
+			if (a.time != null && !measuredAt) throw new ToolError('Nieprawidłowa godzina (GG:MM).');
+			const { measured_at } = recordWeighIn(uid, { date: d, weight: w, measuredAt, source: 'mcp' });
+			return { date: d, measured_at, weight_kg: Math.round(w * 10) / 10, goal_weight_kg: getSettings(uid).goal_weight };
 		}
 	},
 	{
@@ -404,6 +506,33 @@ const TOOLS: Tool[] = [
 				weights: weightSeries(uid).filter((w) => w.date >= from).map((w) => ({ date: w.date, weight_kg: w.weight })),
 				goal_weight_kg: getSettings(uid).goal_weight
 			};
+		}
+	},
+	{
+		name: 'get_fitness_history',
+		title: 'Aktywność i zdrowie (Google Fit)',
+		description: 'Dzienne dane z Google Fit z ostatnich N dni (kroki, spalone kcal, dystans, minuty aktywności, punkty kardio, % tłuszczu, tętno, sen, SpO2, ciśnienie), sesje treningowe/snu oraz opcjonalnie surowe punkty pomiarowe (raw: true).',
+		inputSchema: {
+			type: 'object',
+			properties: {
+				days: { type: 'integer', minimum: 1, maximum: 365, default: 30 },
+				raw: { type: 'boolean', description: 'Jeśli true, dołącza surowe pomiary (np. dokładne znaczniki czasu tętna, wagi, snu)' },
+				data_type: { type: 'string', description: 'Opcjonalny filtr typu Google Fit dla raw, np. com.google.heart_rate.bpm' },
+				limit: { type: 'integer', minimum: 1, maximum: 2000, default: 500 }
+			}
+		},
+		annotations: { readOnlyHint: true },
+		run(uid, a) {
+			const n = Math.round(num(a, 'days', { min: 1, max: 365 }) ?? 30);
+			const today = localDate();
+			const from = new Date(Date.parse(`${today}T12:00:00Z`) - (n - 1) * 86_400_000).toISOString().slice(0, 10);
+			const base = fitnessRange(uid, from, today);
+			if (a.raw === true) {
+				const dt = str(a, 'data_type', false, 120) ?? undefined;
+				const limit = Math.round(num(a, 'limit', { min: 1, max: 2000 }) ?? 500);
+				return { ...base, raw_types: fitnessPointTypes(uid), raw_points: fitnessPointsRange(uid, from, today, dt, limit) };
+			}
+			return base;
 		}
 	},
 	{

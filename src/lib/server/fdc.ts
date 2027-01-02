@@ -144,6 +144,7 @@ export function basicFoodToResult(b: BasicFood): { food: FoodEstimate; per100: P
 			carbs_g: s(b.per100.carbs),
 			nutrients: scaleNutrients(b.per100.nutrients, q / 100),
 			note: b.category ?? null,
+			ref: { source: 'usda' as const, id: String(b.fdc_id) },
 			portions
 		},
 		per100: b.per100
