@@ -2,9 +2,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { User } from './auth';
 import { db } from './db';
 
-/** 'full' — wszystkie narzędzia MCP, 'read' — tylko odczyt dziennika (bez zapisu i bez analiz AI). */
-export type TokenScope = 'full' | 'read';
-export const isTokenScope = (v: unknown): v is TokenScope => v === 'full' || v === 'read';
+/**
+ * 'full' — wszystkie narzędzia MCP, 'read' — tylko odczyt dziennika (bez zapisu i bez analiz AI),
+ * 'goals' — jak 'read', a do tego ustawianie celów (set_goals).
+ */
+export type TokenScope = 'full' | 'read' | 'goals';
+export const isTokenScope = (v: unknown): v is TokenScope => v === 'full' || v === 'read' || v === 'goals';
 
 /** Osobiste tokeny API dla agentów AI (MCP). Pełny token widać tylko raz, przy tworzeniu. */
 export interface ApiToken {

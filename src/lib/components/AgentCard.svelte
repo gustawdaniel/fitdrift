@@ -15,14 +15,14 @@
 		id: number;
 		name: string;
 		prefix: string;
-		scope: 'full' | 'read';
+		scope: 'full' | 'read' | 'goals';
 		created_at: string;
 		last_used_at: string | null;
 	}
 	let { tokens, mcpUrl, onError }: { tokens: ApiToken[]; mcpUrl: string; onError: (e: unknown) => void } = $props();
 
 	let name = $state('');
-	let scope = $state<'full' | 'read'>('full');
+	let scope = $state<'full' | 'read' | 'goals'>('full');
 	let busy = $state(false);
 	let fresh = $state<string | null>(null);
 	let copied = $state<string | null>(null);
@@ -31,7 +31,8 @@
 
 	const SCOPES = [
 		{ key: 'full', label: 'Pełny dostęp', hint: 'Agent może czytać, dodawać, poprawiać i usuwać wpisy.' },
-		{ key: 'read', label: 'Tylko odczyt', hint: 'Agent widzi posiłki, podsumowania i wagę, ale niczego nie zmieni i nie zużyje limitu analiz AI.' }
+		{ key: 'read', label: 'Tylko odczyt', hint: 'Agent widzi posiłki, podsumowania i wagę, ale niczego nie zmieni i nie zużyje limitu analiz AI.' },
+		{ key: 'goals', label: 'Odczyt i cele', hint: 'Jak tylko odczyt, a do tego agent może ustawić limit kalorii i minimum białka. Wpisów nie zmieni.' }
 	] as const;
 
 	const token = $derived(fresh ?? '<TWÓJ_TOKEN>');
@@ -123,7 +124,7 @@
 					<span class="key"><KeyRound size={15} /></span>
 					<div class="meta">
 						<strong>{t.name}</strong>
-						<span>{t.prefix}… · {t.scope === 'read' ? 'tylko odczyt' : 'pełny dostęp'} · użyty: {when(t.last_used_at)}</span>
+						<span>{t.prefix}… · {{ full: 'pełny dostęp', read: 'tylko odczyt', goals: 'odczyt i cele' }[t.scope]} · użyty: {when(t.last_used_at)}</span>
 					</div>
 					<button
 						class="revoke"

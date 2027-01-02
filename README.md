@@ -32,7 +32,7 @@ and query your diary from Claude or any other MCP client.
 - **Insights:** top products by kcal, sugars and sodium, a micronutrient balance, and
   weekday by time of day patterns (conclusions appear only with enough data).
 - **MCP server** at `/mcp` (`add_meal`, `estimate_meal`, `search_food`, `get_day`, `get_summary`,
-  `get_insights`, `get_meal`, `correct_meal`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`).
+  `get_insights`, `get_meal`, `correct_meal`, `update_meal`, `delete_meal`, `log_weight`, `get_weight_history`, `set_goals`).
 - **Multi-user** with Google sign-in, optional e-mail allowlist and personal API tokens.
 - **Import from Lose It** (CSV export).
 - **Installable** on a phone or desktop from the browser menu. It still needs a connection.
@@ -137,8 +137,9 @@ Create a personal token in **Settings** and add the server to your MCP client:
 }
 ```
 
-A token has either full access or read-only access (*Tylko odczyt*). A read-only token can use `get_day`, `get_meal`,
+A token has full access, read-only access (*Tylko odczyt*) or read and goals access (*Odczyt i cele*). A read-only token can use `get_day`, `get_meal`,
 `get_summary`, `get_insights`, `get_weight_history`, `get_fitness_history` and `search_food`. It can't change the diary or spend the daily AI limit.
+A read and goals token can also call `set_goals`, which sets the daily calorie limit, the protein minimum and the carb and fat limits.
 
 ## Privacy
 
