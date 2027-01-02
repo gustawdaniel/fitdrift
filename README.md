@@ -139,7 +139,7 @@ Create a personal token in **Settings** and add the server to your MCP client:
 
 A token has full access, read-only access (*Tylko odczyt*) or read and goals access (*Odczyt i cele*). A read-only token can use `get_day`, `get_meal`,
 `get_summary`, `get_insights`, `get_weight_history`, `get_fitness_history` and `search_food`. It can't change the diary or spend the daily AI limit.
-A read and goals token can also call `set_goals`, which sets the daily calorie limit and the protein minimum.
+A read and goals token can also call `set_goals`, which sets the daily calorie limit, the protein minimum and the carb and fat limits.
 
 ## Privacy
 

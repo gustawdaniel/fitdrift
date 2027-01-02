@@ -539,20 +539,24 @@ const TOOLS: Tool[] = [
 		name: 'set_goals',
 		title: 'Ustaw cele',
 		description:
-			'Ustawia dzienny limit kcal i/lub minimum białka (g). Używaj tylko po wyraźnej zgodzie użytkownika na te liczby. Pominięte pole zostaje bez zmian. Zwraca poprzednie i nowe cele.',
+			'Ustawia dzienny limit kcal, minimum białka (g) oraz limity węglowodanów (g) i tłuszczu (g). Używaj tylko po wyraźnej zgodzie użytkownika na te liczby. Pominięte pole zostaje bez zmian. Zwraca poprzednie i nowe cele.',
 		inputSchema: {
 			type: 'object',
-			properties: { kcal_max: { type: 'number', minimum: 800, maximum: 6000 }, protein_min_g: { type: 'number', minimum: 10, maximum: 400 } }
+			properties: { kcal_max: { type: 'number', minimum: 800, maximum: 6000 }, protein_min_g: { type: 'number', minimum: 10, maximum: 400 }, carbs_max_g: { type: 'number', minimum: 10, maximum: 800 }, fat_max_g: { type: 'number', minimum: 5, maximum: 400 } }
 		},
 		annotations: { idempotentHint: true },
 		run(uid, a) {
-			// Oba pola sprawdzone przed zapisem — błąd w jednym nie zmienia drugiego. Zakresy jak w Ustawieniach.
+			// Wszystkie pola sprawdzone przed zapisem — błąd w jednym nie zmienia pozostałych. Zakresy jak w Ustawieniach.
 			const kcal = num(a, 'kcal_max', { min: 800, max: 6000 });
 			const protein = num(a, 'protein_min_g', { min: 10, max: 400 });
-			if (kcal == null && protein == null) throw new ToolError('Podaj kcal_max lub protein_min_g.');
+			const carbs = num(a, 'carbs_max_g', { min: 10, max: 800 });
+			const fat = num(a, 'fat_max_g', { min: 5, max: 400 });
+			if (kcal == null && protein == null && carbs == null && fat == null) throw new ToolError('Podaj kcal_max, protein_min_g, carbs_max_g lub fat_max_g.');
 			const previous = goals(getSettings(uid));
 			if (kcal != null) setSetting(uid, 'budget_kcal', r1(kcal));
 			if (protein != null) setSetting(uid, 'protein_min_g', r1(protein));
+			if (carbs != null) setSetting(uid, 'carbs_max_g', r1(carbs));
+			if (fat != null) setSetting(uid, 'fat_max_g', r1(fat));
 			return { previous, goals: goals(getSettings(uid)) };
 		}
 	}

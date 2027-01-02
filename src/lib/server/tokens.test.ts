@@ -70,8 +70,8 @@ describe('zakres tokenu', () => {
 	it('token „goals” czyta i ustawia cele, ale nie zmienia wpisów', async () => {
 		const user = login('goals');
 		expect(await toolNames(user)).toEqual([...READ_TOOLS, 'set_goals'].sort());
-		const res = await rpc(user, 'tools/call', { name: 'set_goals', arguments: { kcal_max: 1810, protein_min_g: 120 } });
-		expect(res.structuredContent).toMatchObject({ previous: { kcal_max: 2000, protein_min_g: null }, goals: { kcal_max: 1810, protein_min_g: 120 } });
+		const res = await rpc(user, 'tools/call', { name: 'set_goals', arguments: { kcal_max: 1810, protein_min_g: 120, carbs_max_g: 190, fat_max_g: 60 } });
+		expect(res.structuredContent).toMatchObject({ previous: { kcal_max: 2000, protein_min_g: null, carbs_max_g: null, fat_max_g: null }, goals: { kcal_max: 1810, protein_min_g: 120, carbs_max_g: 190, fat_max_g: 60 } });
 		const day = await rpc(user, 'tools/call', { name: 'get_day', arguments: {} });
 		expect(day.structuredContent.goals).toMatchObject({ kcal_max: 1810, protein_min_g: 120 });
 		for (const [name, args] of BLOCKED.filter(([n]) => n !== 'set_goals')) expect((await rpc(user, 'tools/call', { name, arguments: args })).isError, name).toBe(true);
@@ -82,7 +82,7 @@ describe('zakres tokenu', () => {
 		const set = (args: Record<string, unknown>) => rpc(user, 'tools/call', { name: 'set_goals', arguments: args });
 		await set({ protein_min_g: 100 });
 		expect((await set({ kcal_max: 1900 })).structuredContent.goals).toMatchObject({ kcal_max: 1900, protein_min_g: 100 });
-		for (const bad of [{}, { kcal_max: 300 }, { kcal_max: 1700, protein_min_g: 5 }, { kcal_max: '1700' }]) expect((await set(bad)).isError).toBe(true);
+		for (const bad of [{}, { kcal_max: 300 }, { kcal_max: 1700, protein_min_g: 5 }, { kcal_max: 1700, carbs_max_g: 5 }, { kcal_max: 1700, fat_max_g: 900 }, { kcal_max: '1700' }]) expect((await set(bad)).isError).toBe(true);
 		const day = await rpc(user, 'tools/call', { name: 'get_day', arguments: {} });
 		expect(day.structuredContent.goals).toMatchObject({ kcal_max: 1900, protein_min_g: 100 });
 	});
